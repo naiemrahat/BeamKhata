@@ -1,0 +1,6 @@
+{
+  "appId": "com.naiem.beamkhata",
+  "appName": "বিম ডেলিভারি খাতা",
+  "webDir": "www",
+  "android": { "allowMixedContent": false }
+}

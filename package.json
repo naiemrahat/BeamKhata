@@ -1,0 +1,16 @@
+{
+  "name": "beam-khata",
+  "version": "1.0.0",
+  "private": true,
+  "description": "বিম ডেলিভারি খাতা — ওয়ার্কশিট স্ক্যান করে ডেলিভারি হিসাব",
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/share": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.0"
+  }
+}

@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f3a5f">
+<title>বিম ডেলিভারি খাতা</title>
+<style>
+:root{--pri:#1f3a5f;--pri2:#2e5a8f;--bg:#f2f4f7;--card:#fff;--txt:#1b2430;--mut:#6b7686;--ok:#1e8e4e;--warn:#b26a00;--bad:#c0392b;--line:#dde2e8}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--txt);font-family:"Noto Sans Bengali","Hind Siliguri",system-ui,sans-serif;font-size:16px}
+header{position:sticky;top:0;z-index:5;background:var(--pri);color:#fff;padding:calc(env(safe-area-inset-top) + 12px) 14px 0}
+.hrow{display:flex;align-items:center;justify-content:space-between}
+h1{font-size:19px;margin:0}
+.icon-btn{background:none;border:0;color:#fff;font-size:22px;padding:6px 8px}
+.tabs{display:flex;margin-top:10px}
+.tab{flex:1;background:none;border:0;color:#c9d6e6;padding:10px 4px;font-size:14.5px;border-bottom:3px solid transparent;font-family:inherit}
+.tab.on{color:#fff;border-color:#ffc94d;font-weight:700}
+main{padding:12px 12px 110px}
+.card{background:var(--card);border-radius:12px;padding:12px;margin-bottom:10px;box-shadow:0 1px 3px rgba(0,0,0,.07)}
+.rec-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.rec-co{font-weight:700;font-size:16.5px}
+.sn{color:var(--mut);font-size:13px}
+.grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px 10px;margin-top:8px;font-size:14px}
+.grid b{display:block;font-size:15.5px}
+.grid span{color:var(--mut);font-size:12px}
+.badges{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.bd{font-size:12.5px;padding:3px 8px;border-radius:20px;background:#eef1f5;color:#334}
+.bd.ok{background:#e3f5ea;color:var(--ok)}.bd.no{background:#fdeaea;color:var(--bad)}.bd.mk{background:#e8eefb;color:var(--pri2)}
+.acts{display:flex;gap:8px;margin-top:10px}
+.btn{border:0;border-radius:10px;padding:11px 14px;font-size:15px;font-family:inherit;background:#e9edf2;color:var(--txt)}
+.btn.pri{background:var(--pri2);color:#fff}.btn.ok{background:var(--ok);color:#fff}.btn.bad{background:#fdeaea;color:var(--bad)}
+.btn.sm{padding:7px 10px;font-size:13.5px}
+.btn:disabled{opacity:.5}
+.btn.full{width:100%}
+.fab{position:fixed;right:16px;bottom:calc(env(safe-area-inset-bottom) + 18px);background:#ffb300;color:#222;border:0;border-radius:30px;padding:15px 22px;font-size:17px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.25);font-family:inherit;z-index:6}
+.filters{display:flex;gap:8px;margin-bottom:10px}
+input,select,textarea{font-family:inherit;font-size:15.5px;padding:10px;border:1px solid var(--line);border-radius:9px;width:100%;background:#fff;color:var(--txt)}
+label.f{display:block;font-size:13px;color:var(--mut);margin:8px 0 3px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.empty{text-align:center;color:var(--mut);padding:40px 10px}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;display:none;align-items:flex-end}
+.sheet.on{display:flex}
+.panel{background:#fff;width:100%;max-height:94vh;overflow:auto;border-radius:16px 16px 0 0;padding:16px 14px calc(env(safe-area-inset-bottom) + 18px)}
+.panel h2{margin:0 0 10px;font-size:18px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1.5px solid var(--line);background:#fff;border-radius:22px;padding:8px 14px;font-size:14.5px;font-family:inherit;color:var(--txt)}
+.chip.on{border-color:var(--pri2);background:#e8eefb;color:var(--pri2);font-weight:700}
+.chip.on.g{border-color:var(--ok);background:#e3f5ea;color:var(--ok)}
+.chip.on.r{border-color:var(--bad);background:#fdeaea;color:var(--bad)}
+.photo-prev{width:100%;max-height:230px;object-fit:contain;border-radius:10px;background:#eee;margin-top:8px;display:none}
+.mic{display:flex;align-items:center;gap:10px;margin-top:6px}
+.micbtn{width:62px;height:62px;border-radius:50%;border:0;background:var(--pri2);color:#fff;font-size:26px;flex:none}
+.micbtn.rec{background:var(--bad);animation:pulse 1s infinite}
+@keyframes pulse{50%{transform:scale(1.08)}}
+.warn{background:#fff4e0;color:#7a4a00;border-radius:9px;padding:9px 11px;font-size:14px;margin:8px 0}
+.warn.bad{background:#fdeaea;color:var(--bad)}
+.inp-warn{border-color:#e0a030;background:#fffaf0}
+.loading{text-align:center;padding:30px 0;color:var(--mut)}
+.spin{width:38px;height:38px;border:4px solid #dde;border-top-color:var(--pri2);border-radius:50%;animation:sp 1s linear infinite;margin:0 auto 12px}
+@keyframes sp{to{transform:rotate(360deg)}}
+table.sum{width:100%;border-collapse:collapse;font-size:14px}
+table.sum th,table.sum td{border-bottom:1px solid var(--line);padding:7px 4px;text-align:right}
+table.sum th:first-child,table.sum td:first-child{text-align:left}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;z-index:50;display:none;max-width:90%;text-align:center}
+.help{font-size:13.5px;color:var(--mut);line-height:1.55}
+.sec{font-weight:700;margin:14px 0 4px;font-size:15px}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <div class="hrow">
+    <h1>বিম ডেলিভারি খাতা</h1>
+    <button class="icon-btn" onclick="openSettings()" aria-label="সেটিংস">⚙️</button>
+  </div>
+  <div class="tabs">
+    <button class="tab on" data-tab="no" onclick="setTab('no')">দেখানো হয়নি <span id="cNo"></span></button>
+    <button class="tab" data-tab="yes" onclick="setTab('yes')">দেখানো হয়েছে <span id="cYes"></span></button>
+    <button class="tab" data-tab="rep" onclick="setTab('rep')">রিপোর্ট</button>
+  </div>
+</header>
+
+<main>
+  <div id="listView">
+    <div class="filters">
+      <input id="q" placeholder="কোম্পানি খুঁজুন…" oninput="renderList()">
+      <select id="fMk" onchange="renderList()" style="max-width:130px">
+        <option value="">সব মার্কেটিং</option><option>EDAN</option><option>SUJAN</option>
+      </select>
+    </div>
+    <div id="list"></div>
+  </div>
+
+  <div id="repView" class="hidden">
+    <div class="card">
+      <div class="row2">
+        <div><label class="f">শুরুর তারিখ</label><input type="date" id="rFrom" onchange="renderReport()"></div>
+        <div><label class="f">শেষ তারিখ</label><input type="date" id="rTo" onchange="renderReport()"></div>
+      </div>
+      <div class="row2">
+        <div><label class="f">লিস্ট</label>
+          <select id="rList" onchange="renderReport()"><option value="all">সব</option><option value="yes">দেখানো হয়েছে</option><option value="no">দেখানো হয়নি</option></select></div>
+        <div><label class="f">মার্কেটিং</label>
+          <select id="rMk" onchange="renderReport()"><option value="">সব</option><option>EDAN</option><option>SUJAN</option></select></div>
+      </div>
+      <label class="f">কোম্পানি (খালি রাখলে সব)</label>
+      <input id="rCo" oninput="renderReport()" placeholder="যেমন Arafat Label">
+      <div class="help" style="margin-top:6px">দেখানো এন্ট্রি দেখানোর তারিখ ধরে গোনা হয়, আর না দেখানো এন্ট্রি ডেলিভারির তারিখ ধরে।</div>
+    </div>
+    <div class="card" id="repOut"></div>
+    <button class="btn pri full" onclick="exportExcel()">📊 Excel ফাইল বের করুন</button>
+  </div>
+</main>
+
+<button class="fab" id="fab" onclick="openScan()">📷 স্ক্যান</button>
+
+<!-- Scan / edit sheet -->
+<div class="sheet" id="scanSheet">
+  <div class="panel">
+    <div id="stepCapture">
+      <h2>ওয়ার্কশিট স্ক্যান</h2>
+      <div class="row2">
+        <button class="btn pri" onclick="pickPhoto(true)">📷 ছবি তুলুন</button>
+        <button class="btn" onclick="pickPhoto(false)">🖼️ গ্যালারি</button>
+      </div>
+      <input type="file" id="camIn" accept="image/*" capture="environment" class="hidden" onchange="gotPhoto(this)">
+      <input type="file" id="galIn" accept="image/*" class="hidden" onchange="gotPhoto(this)">
+      <img id="prev" class="photo-prev" alt="">
+
+      <div class="sec">মুখে বলুন (ঐচ্ছিক)</div>
+      <div class="help">যেমন: "ডেলিভারি হয়েছে, দেখানো হয়নি, ইদানের অর্ডার"</div>
+      <div class="mic">
+        <button class="micbtn" id="micBtn" onclick="toggleRec()">🎤</button>
+        <div id="micTxt" class="help">চাপ দিয়ে বলা শুরু করুন, শেষ হলে আবার চাপুন</div>
+      </div>
+      <label class="f">অথবা লিখে দিন</label>
+      <input id="instr" placeholder="ডেলিভারি হয়েছে, দেখানো হয়েছে, সুজন">
+
+      <div class="sec">অথবা সরাসরি বেছে নিন</div>
+      <div id="chipsCap"></div>
+
+      <div class="row2" style="margin-top:16px">
+        <button class="btn" onclick="closeSheet()">বাতিল</button>
+        <button class="btn ok" id="readBtn" onclick="runScan()" disabled>পড়ো ▶</button>
+      </div>
+      <button class="btn sm" style="margin-top:10px" onclick="manualEntry()">✍️ স্ক্যান ছাড়া হাতে লিখব</button>
+    </div>
+
+    <div id="stepLoading" class="hidden loading"><div class="spin"></div><div id="loadTxt">ওয়ার্কশিট পড়া হচ্ছে…</div></div>
+
+    <div id="stepReview" class="hidden">
+      <h2 id="revTitle">মিলিয়ে দেখুন, তারপর সেভ করুন</h2>
+      <div id="warns"></div>
+      <div class="row2">
+        <div><label class="f">ডেলিভারি তারিখ</label><input type="date" id="e_deliveryDate"></div>
+        <div><label class="f">বানানোর তারিখ (শিটের)</label><input id="e_productionDate" placeholder="10-12-26"></div>
+      </div>
+      <label class="f">কোম্পানির নাম</label><input id="e_company">
+      <div class="row3">
+        <div><label class="f">ডিনিয়ার</label>
+          <select id="e_denier"><option>100D</option><option>75D</option><option>50D</option></select></div>
+        <div><label class="f">রং</label>
+          <select id="e_color"><option>Black</option><option>White</option><option value="">—</option></select></div>
+        <div><label class="f">বিম (cm)</label><input id="e_beamCm" inputmode="decimal"></div>
+      </div>
+      <div class="row3">
+        <div><label class="f">টোটাল (কেজি)</label><input id="e_totalKg" inputmode="decimal" oninput="calcW('total')"></div>
+        <div><label class="f">বিমের ওজন</label><input id="e_beamKg" inputmode="decimal" oninput="calcW('beam')"></div>
+        <div><label class="f">সুতার ওজন</label><input id="e_yarnKg" inputmode="decimal" oninput="calcW('yarn')"></div>
+      </div>
+      <label class="f">লাইন</label><input id="e_lines" inputmode="numeric">
+      <div class="sec">স্ট্যাটাস</div>
+      <div id="chipsRev"></div>
+      <div id="sdWrap"><label class="f">দেখানোর তারিখ</label><input type="date" id="e_shownDate"></div>
+      <label class="f">নোট (ঐচ্ছিক)</label><input id="e_note">
+      <div class="help" id="rawInfo" style="margin-top:6px"></div>
+      <div class="row2" style="margin-top:16px">
+        <button class="btn" onclick="closeSheet()">বাতিল</button>
+        <button class="btn ok" onclick="saveRecord()">✔ সেভ</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Settings sheet -->
+<div class="sheet" id="setSheet">
+  <div class="panel">
+    <h2>সেটিংস</h2>
+    <label class="f">Gemini API Key (ফ্রি)</label>
+    <input id="sKey" placeholder="AIza…" autocomplete="off">
+    <div class="help">key পেতে: aistudio.google.com → Get API key → Create API key → কপি করে এখানে বসান। বিলিং চালু করবেন না, তাহলে সবসময় ফ্রি থাকবে।</div>
+    <label class="f">AI মডেল</label>
+    <select id="sModel">
+      <option value="">অটো (ফ্রি মডেলগুলো একে একে চেষ্টা করবে)</option>
+    </select>
+    <div class="row2" style="margin-top:10px">
+      <button class="btn" onclick="testKey()">key টেস্ট</button>
+      <button class="btn pri" onclick="saveSettings()">সেভ</button>
+    </div>
+    <div class="help" id="keyMsg" style="margin-top:6px"></div>
+
+    <div class="sec" style="margin-top:22px">ব্যাকআপ</div>
+    <div class="help">ফোন বদলালে বা অ্যাপ মুছে গেলে ডেটা ফেরত পেতে মাঝে মাঝে ব্যাকআপ ফাইল রেখে দিন (Drive বা WhatsApp-এ পাঠিয়ে রাখতে পারেন)।</div>
+    <div class="row2" style="margin-top:8px">
+      <button class="btn" onclick="backup()">⬇️ ব্যাকআপ নিন</button>
+      <button class="btn" onclick="document.getElementById('restIn').click()">⬆️ ফেরত আনুন</button>
+    </div>
+    <input type="file" id="restIn" accept=".json,application/json" class="hidden" onchange="restore(this)">
+    <div class="help" style="margin-top:8px">পরের সিরিয়াল নম্বর: <b id="nextSn"></b></div>
+    <button class="btn full" style="margin-top:18px" onclick="closeSheet()">বন্ধ করুন</button>
+  </div>
+</div>
+
+<!-- Confirm -->
+<div class="sheet" id="cfSheet">
+  <div class="panel">
+    <h2 id="cfTitle"></h2>
+    <div id="cfBody" class="help"></div>
+    <div class="row2" style="margin-top:16px">
+      <button class="btn" onclick="cfDone(false)">না</button>
+      <button class="btn pri" id="cfYes" onclick="cfDone(true)">হ্যাঁ</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="lib/xlsx.full.min.js"></script>
+<script>
+"use strict";
+/* ================== ছোট ডেটাবেস (IndexedDB) ================== */
+const DB = {
+  db:null,
+  open(){return new Promise((res,rej)=>{const r=indexedDB.open('beamKhata',1);
+    r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('records',{keyPath:'id'});d.createObjectStore('meta');d.createObjectStore('photos');};
+    r.onsuccess=()=>{this.db=r.result;res()};r.onerror=()=>rej(r.error)})},
+  tx(store,mode,fn){return new Promise((res,rej)=>{const t=this.db.transaction(store,mode);const s=t.objectStore(store);const out=fn(s);
+    t.oncomplete=()=>res(out&&out.result!==undefined?out.result:undefined);t.onerror=()=>rej(t.error)})},
+  all(){return new Promise((res,rej)=>{const r=this.db.transaction('records').objectStore('records').getAll();r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})},
+  put(rec){return this.tx('records','readwrite',s=>s.put(rec))},
+  del(id){return this.tx('records','readwrite',s=>s.delete(id))},
+  getMeta(k){return new Promise((res)=>{const r=this.db.transaction('meta').objectStore('meta').get(k);r.onsuccess=()=>res(r.result);r.onerror=()=>res(undefined)})},
+  setMeta(k,v){return this.tx('meta','readwrite',s=>s.put(v,k))},
+  putPhoto(id,data){return this.tx('photos','readwrite',s=>s.put(data,id))},
+  getPhoto(id){return new Promise((res)=>{const r=this.db.transaction('photos').objectStore('photos').get(id);r.onsuccess=()=>res(r.result);r.onerror=()=>res(undefined)})},
+  delPhoto(id){return this.tx('photos','readwrite',s=>s.delete(id))},
+  clearRecords(){return this.tx('records','readwrite',s=>s.clear())}
+};
+
+/* ================== অবস্থা ================== */
+let RECS=[], TAB='no', CUR=null, PHOTO=null, AUDIO=null, EDIT_ID=null, LAST_AI=null;
+const MARKETING=['EDAN','SUJAN'];
+const FREE_MODELS=['gemini-3.8-flash','gemini-3.6-flash','gemini-3-flash-preview','gemini-3.5-flash-lite','gemini-3.1-flash-lite','gemini-2.5-flash-lite'];
+const $=id=>document.getElementById(id);
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const fmtD=s=>{if(!s)return'';const p=s.split('-');return p.length===3?p[2]+'-'+p[1]+'-'+p[0]:s};
+const num=v=>{if(v===null||v===undefined||v==='')return null;const n=parseFloat(String(v).replace(/[^\d.\-]/g,''));return isNaN(n)?null:n};
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function toast(m,ms=2600){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',ms)}
+
+/* ডিনিয়ারের নিয়ম: ৯০+ → 100D, ~৭০-৮০ → 75D, ~৫০ → 50D */
+function normDenier(n){n=num(n);if(n===null)return'';if(n>=85)return'100D';if(n>=62)return'75D';if(n>=40)return'50D';return Math.round(n)+'D'}
+
+/* ================== শুরু ================== */
+async function init(){
+  await DB.open();
+  RECS=await DB.all();
+  const key=localStorage.getItem('gkey')||'';
+  const sel=$('sModel');FREE_MODELS.forEach(m=>{const o=document.createElement('option');o.value=m;o.textContent=m;sel.appendChild(o)});
+  const d=new Date();$('rFrom').value=today().slice(0,8)+'01';$('rTo').value=today();
+  renderAll();
+  if(!key)setTimeout(()=>{openSettings();toast('প্রথমে ফ্রি Gemini API key বসান')},400);
+  document.addEventListener('backbutton',e=>{if(document.querySelector('.sheet.on')){e.preventDefault();closeSheet()}});
+  if(window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.App){Capacitor.Plugins.App.addListener('backButton',()=>{if(document.querySelector('.sheet.on'))closeSheet();else Capacitor.Plugins.App.exitApp()})}
+}
+
+function setTab(t){TAB=t;document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
+  $('listView').classList.toggle('hidden',t==='rep');$('repView').classList.toggle('hidden',t!=='rep');renderAll()}
+function renderAll(){
+  $('cNo').textContent='('+RECS.filter(r=>!r.shown).length+')';
+  $('cYes').textContent='('+RECS.filter(r=>r.shown).length+')';
+  if(TAB==='rep')renderReport();else renderList();
+}
+
+/* ================== লিস্ট ================== */
+function renderList(){
+  const q=$('q').value.trim().toLowerCase(),mk=$('fMk').value;
+  let rs=RECS.filter(r=>(TAB==='yes')===!!r.shown);
+  if(q)rs=rs.filter(r=>(r.company||'').toLowerCase().includes(q));
+  if(mk)rs=rs.filter(r=>r.marketing===mk);
+  rs.sort(TAB==='yes'?(a,b)=>(dKey(b)).localeCompare(dKey(a))||b.serial-a.serial:(a,b)=>b.serial-a.serial);
+  if(!rs.length){$('list').innerHTML='<div class="empty">'+(TAB==='yes'?'এখনো কোনো "দেখানো হয়েছে" এন্ট্রি নেই':'এখনো কোনো "দেখানো হয়নি" এন্ট্রি নেই')+'<br><br>নিচের 📷 স্ক্যান চাপুন</div>';return}
+  $('list').innerHTML=rs.map(r=>`
+  <div class="card">
+    <div class="rec-top"><div><div class="rec-co">${esc(r.company)||'—'}</div><div class="sn">#${r.serial}${r.shown?' · <b>দেখানো '+fmtD(r.shownDate||r.deliveryDate)+'</b>':''} · ডেলিভারি ${fmtD(r.deliveryDate)}${r.productionDate?' · বানানো '+esc(r.productionDate):''}</div></div>
+      <div class="bd">${esc(r.denier)} ${esc(r.color||'')}</div></div>
+    <div class="grid">
+      <div><span>বিম</span><b>${r.beamCm??'—'} cm</b></div>
+      <div><span>সুতা</span><b>${r.yarnKg??'—'} কেজি</b></div>
+      <div><span>লাইন</span><b>${r.lines??'—'}</b></div>
+      <div><span>টোটাল</span><b>${r.totalKg??'—'}</b></div>
+      <div><span>বিমের ওজন</span><b>${r.beamKg??'—'}</b></div>
+    </div>
+    <div class="badges">
+      <span class="bd ${r.delivered?'ok':'no'}">${r.delivered?'✓ ডেলিভারি ডান':'✗ ডেলিভারি হয়নি'}</span>
+      ${r.marketing?`<span class="bd mk">${esc(r.marketing)}</span>`:''}
+      ${r.note?`<span class="bd">${esc(r.note)}</span>`:''}
+    </div>
+    <div class="acts">
+      ${r.shown?`<button class="btn sm" onclick="markShown('${r.id}',false)">↩ দেখানো হয়নি-তে ফেরত</button>`
+               :`<button class="btn sm ok" onclick="markShown('${r.id}',true)">✔ দেখানো হয়েছে</button>`}
+      ${!r.delivered?`<button class="btn sm" onclick="markDelivered('${r.id}')">ডেলিভারি ডান</button>`:''}
+      <button class="btn sm" onclick="editRec('${r.id}')">✏️</button>
+      <button class="btn sm bad" onclick="delRec('${r.id}')">🗑</button>
+    </div>
+  </div>`).join('');
+}
+
+async function markShown(id,v){const r=RECS.find(x=>x.id===id);if(!r)return;
+  let sd='';
+  if(v){if(!await confirmBox('দেখানো হয়েছে?',`#${r.serial} ${esc(r.company)} — "দেখানো হয়নি" থেকে সরে "দেখানো হয়েছে" লিস্টে যাবে।<label class="f">কোন তারিখে দেখানো হলো</label><input type="date" id="cfDate" value="${today()}">`))return;
+    sd=$('cfDate').value||today()}
+  r.shown=v;r.shownDate=sd;await DB.put(r);toast(v?'দেখানো হয়েছে লিস্টে গেল':'দেখানো হয়নি লিস্টে ফেরত গেল');renderAll()}
+async function markDelivered(id){const r=RECS.find(x=>x.id===id);r.delivered=true;await DB.put(r);renderAll()}
+async function delRec(id){const r=RECS.find(x=>x.id===id);
+  if(!await confirmBox('মুছে ফেলবেন?',`#${r.serial} ${esc(r.company)} — এন্ট্রিটা পুরোপুরি মুছে যাবে।`))return;
+  await DB.del(id);await DB.delPhoto(id);RECS=RECS.filter(x=>x.id!==id);renderAll();toast('মুছে ফেলা হয়েছে')}
+
+/* ================== কনফার্ম বক্স ================== */
+let cfRes=null;
+function confirmBox(t,b){$('cfTitle').textContent=t;$('cfBody').innerHTML=b;$('cfSheet').classList.add('on');return new Promise(r=>cfRes=r)}
+function cfDone(v){$('cfSheet').classList.remove('on');cfRes&&cfRes(v);cfRes=null}
+
+/* ================== স্ট্যাটাস চিপ ================== */
+function chipsHTML(st,prefix){
+  return `<div class="chips" style="margin-bottom:8px">
+    <button class="chip g ${st.delivered?'on':''}" onclick="setSt('${prefix}','delivered',${!st.delivered})">✓ ডেলিভারি ডান</button></div>
+  <div class="chips" style="margin-bottom:8px">
+    <button class="chip g ${st.shown===true?'on':''}" onclick="setSt('${prefix}','shown',true)">দেখানো হয়েছে</button>
+    <button class="chip r ${st.shown===false?'on':''}" onclick="setSt('${prefix}','shown',false)">দেখানো হয়নি</button></div>
+  <div class="chips">${MARKETING.map(m=>`<button class="chip ${st.marketing===m?'on':''}" onclick="setSt('${prefix}','marketing','${st.marketing===m?'':m}')">${m==='EDAN'?'ইদান (EDAN)':'সুজন (SUJAN)'}</button>`).join('')}</div>`;
+}
+let ST={delivered:true,shown:null,marketing:''};
+function setSt(prefix,k,v){ST[k]=v;drawChips()}
+function drawChips(){$('chipsCap').innerHTML=chipsHTML(ST,'c');$('chipsRev').innerHTML=chipsHTML(ST,'r');$('sdWrap').classList.toggle('hidden',ST.shown!==true);if(ST.shown===true&&!$('e_shownDate').value)$('e_shownDate').value=$('e_deliveryDate').value||today()}
+
+/* ================== স্ক্যান ================== */
+function showStep(s){['stepCapture','stepLoading','stepReview'].forEach(x=>$(x).classList.toggle('hidden',x!==s))}
+function openScan(){EDIT_ID=null;PHOTO=null;AUDIO=null;LAST_AI=null;ST={delivered:true,shown:null,marketing:''};
+  $('prev').style.display='none';$('instr').value='';$('readBtn').disabled=true;$('micTxt').textContent='চাপ দিয়ে বলা শুরু করুন, শেষ হলে আবার চাপুন';
+  drawChips();showStep('stepCapture');$('scanSheet').classList.add('on')}
+function closeSheet(){if(REC)stopRec(true);document.querySelectorAll('.sheet').forEach(s=>s.classList.remove('on'));if(cfRes){cfRes(false);cfRes=null}}
+function pickPhoto(cam){$(cam?'camIn':'galIn').click()}
+function gotPhoto(inp){const f=inp.files&&inp.files[0];inp.value='';if(!f)return;
+  const img=new Image();const url=URL.createObjectURL(f);
+  img.onload=()=>{const max=1800;let w=img.width,h=img.height;const s=Math.min(1,max/Math.max(w,h));w=Math.round(w*s);h=Math.round(h*s);
+    const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(img,0,0,w,h);
+    PHOTO=c.toDataURL('image/jpeg',0.85);URL.revokeObjectURL(url);$('prev').src=PHOTO;$('prev').style.display='block';$('readBtn').disabled=false};
+  img.onerror=()=>toast('ছবিটা খোলা গেল না');img.src=url}
+
+/* ---- ভয়েস রেকর্ড (WAV) ---- */
+let REC=null;
+async function toggleRec(){if(REC){stopRec(false);return}
+  try{const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    const ctx=new (window.AudioContext||window.webkitAudioContext)();const src=ctx.createMediaStreamSource(stream);
+    const proc=ctx.createScriptProcessor(4096,1,1);const chunks=[];proc.onaudioprocess=e=>chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+    src.connect(proc);proc.connect(ctx.destination);
+    REC={stream,ctx,src,proc,chunks,t0:Date.now()};$('micBtn').classList.add('rec');$('micBtn').textContent='■';
+    REC.tm=setInterval(()=>{const s=Math.round((Date.now()-REC.t0)/1000);$('micTxt').textContent='রেকর্ড হচ্ছে… '+s+' সেকেন্ড (থামাতে আবার চাপুন)';if(s>=30)stopRec(false)},500);
+  }catch(e){toast('মাইক চালু করা গেল না। নিচে লিখে দিন।',3500)}}
+function stopRec(discard){const R=REC;REC=null;if(!R)return;clearInterval(R.tm);
+  try{R.proc.disconnect();R.src.disconnect();R.stream.getTracks().forEach(t=>t.stop())}catch(e){}
+  $('micBtn').classList.remove('rec');$('micBtn').textContent='🎤';
+  const rate=R.ctx.sampleRate;R.ctx.close();if(discard)return;
+  const len=R.chunks.reduce((a,c)=>a+c.length,0);if(len<rate*0.5){$('micTxt').textContent='খুব ছোট রেকর্ড, আবার বলুন';return}
+  const all=new Float32Array(len);let o=0;R.chunks.forEach(c=>{all.set(c,o);o+=c.length});
+  const target=16000,ratio=rate/target,outLen=Math.floor(len/ratio),pcm=new Int16Array(outLen);
+  for(let i=0;i<outLen;i++){const v=Math.max(-1,Math.min(1,all[Math.floor(i*ratio)]));pcm[i]=v<0?v*0x8000:v*0x7fff}
+  const buf=new ArrayBuffer(44+pcm.length*2),dv=new DataView(buf);const ws=(p,s)=>{for(let i=0;i<s.length;i++)dv.setUint8(p+i,s.charCodeAt(i))};
+  ws(0,'RIFF');dv.setUint32(4,36+pcm.length*2,true);ws(8,'WAVE');ws(12,'fmt ');dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,1,true);
+  dv.setUint32(24,target,true);dv.setUint32(28,target*2,true);dv.setUint16(32,2,true);dv.setUint16(34,16,true);ws(36,'data');dv.setUint32(40,pcm.length*2,true);
+  new Int16Array(buf,44).set(pcm);
+  let bin='';const u8=new Uint8Array(buf);for(let i=0;i<u8.length;i+=0x8000)bin+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));
+  AUDIO=btoa(bin);$('micTxt').textContent='✓ কথা রেকর্ড হয়েছে ('+Math.round(len/rate)+' সেকেন্ড)। আবার বলতে চাইলে চাপুন।'}
+
+/* ---- Gemini দিয়ে পড়া ---- */
+const PROMPT=`You are reading a photo of a handwritten "Work Shit" (work sheet) from a yarn WARPING factory in Bangladesh. The printed form has: SL. no, Company Name, Worper Name, Date, and a table with columns Yarn Type | Details | Size | Yard, plus a Gear row and Remarks. The photo may be rotated 90 degrees; read it in the correct orientation.
+
+Extract:
+- company: handwritten Company Name (e.g. "Arafat Label"). Fix obvious spelling (Label, Trimming, Fashion…).
+- production_date: the handwritten Date on the form, exactly as written (e.g. "10-12-26").
+- yarn_type_raw: text in the Yarn Type cell (e.g. "90D Black").
+- denier_number: the number part of the yarn type (e.g. 90).
+- color: "Black" or "White" (from yarn type). Empty string if not written.
+- lines_formula: the formula in the Details cell, e.g. "444x21-12=9312".
+- lines: the number after "=" in that formula (e.g. 9312). If there is no "=", compute it.
+- beam_cm: the number in the Size column (beam width in cm, e.g. 170).
+- Weights: somewhere in a corner (usually top-left, sometimes top-right) three numbers are written stacked like a subtraction: TOTAL weight on top, BEAM weight under it, a line, then YARN weight at the bottom, where total - beam = yarn (e.g. 600 / 89 / 511). Some may be crossed out or overwritten; pick the values that satisfy total - beam = yarn. Return total_kg, beam_kg, yarn_kg. The beam weight is usually the smallest (around 80-110 kg).
+- Ignore: SL number, Gear, Yard, Worper name, any other stray numbers.
+
+The owner also gives an instruction (audio in Bangla/English, and/or text). From it determine:
+- delivered: true if he says delivered / ডেলিভারি হয়েছে / ডেলিভারি ডান; false if he says not delivered; null if not mentioned.
+- shown: true if "দেখানো হয়েছে" / shown / bill shown; false if "দেখানো হয়নি"/"দেখানো হয় নাই"/not shown; null if not mentioned.
+- marketing: "EDAN" if he mentions ইদান/এদান/Edan, "SUJAN" if সুজন/Sujan, else null.
+- instruction_text: a short transcript of what he said.
+
+doubts: list (in Bangla) any value you are not sure about, e.g. hard-to-read digits or weights that do not add up. Empty list if confident.
+
+Return ONLY JSON with keys: company, production_date, yarn_type_raw, denier_number, color, lines_formula, lines, beam_cm, total_kg, beam_kg, yarn_kg, delivered, shown, marketing, instruction_text, doubts.`;
+
+async function callGemini(parts,{json=true}={}){
+  const key=(localStorage.getItem('gkey')||'').trim();if(!key)throw new Error('NOKEY');
+  const pref=localStorage.getItem('gmodel')||'';const last=localStorage.getItem('gmodelOk')||'';
+  const order=pref?[pref]:[...new Set([last,...FREE_MODELS].filter(Boolean))];
+  let lastErr='';
+  for(const m of order){
+    try{
+      const body={contents:[{role:'user',parts}],generationConfig:{temperature:0}};
+      if(json)body.generationConfig.responseMimeType='application/json';
+      const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)});
+      const j=await r.json().catch(()=>({}));
+      if(!r.ok){lastErr=(j.error&&j.error.message)||('HTTP '+r.status);
+        if(r.status===400&&/API key/i.test(lastErr))throw new Error('BADKEY');
+        if(r.status===403)throw new Error('BADKEY');
+        continue}
+      const txt=(j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts||[]).map(p=>p.text||'').join('');
+      if(!txt){lastErr='খালি উত্তর';continue}
+      localStorage.setItem('gmodelOk',m);return {text:txt,model:m};
+    }catch(e){if(e.message==='BADKEY')throw e;lastErr=e.message;if(!navigator.onLine)throw new Error('OFFLINE')}
+  }
+  throw new Error(lastErr||'unknown');
+}
+
+async function runScan(){
+  if(!PHOTO){toast('আগে ছবি দিন');return}
+  if(REC)stopRec(false);
+  if(!localStorage.getItem('gkey')){openSettings();toast('আগে API key বসান');return}
+  showStep('stepLoading');$('loadTxt').textContent='ওয়ার্কশিট পড়া হচ্ছে…';
+  const parts=[{text:PROMPT},{inline_data:{mime_type:'image/jpeg',data:PHOTO.split(',')[1]}}];
+  if(AUDIO)parts.push({inline_data:{mime_type:'audio/wav',data:AUDIO}});
+  const typed=$('instr').value.trim();
+  parts.push({text:'Owner instruction (typed): '+(typed||'(none)')+(AUDIO?' — also see the attached audio.':'')});
+  try{
+    const {text}=await callGemini(parts);
+    let d;try{d=JSON.parse(text.replace(/^```(json)?|```$/g,'').trim())}catch(e){throw new Error('উত্তর বোঝা গেল না')}
+    LAST_AI=d;fillReview(d);
+  }catch(e){
+    showStep('stepCapture');
+    const m=e.message;
+    if(m==='NOKEY'||m==='BADKEY'){openSettings();toast('API key ঠিক নেই। সেটিংসে নতুন key বসান।',4000)}
+    else if(m==='OFFLINE'||/Failed to fetch|NetworkError/i.test(m))toast('ইন্টারনেট নেই। নেট চালু করে আবার চেষ্টা করুন।',4000);
+    else if(/quota|exhaust|429|rate/i.test(m))toast('আজকের ফ্রি লিমিট শেষ বা বেশি দ্রুত চাপা হয়েছে। এক মিনিট পরে চেষ্টা করুন।',5000);
+    else toast('পড়া গেল না: '+m.slice(0,120),5000);
+  }
+}
+
+function fillReview(d){
+  const st={...ST};
+  if(d.delivered===true||d.delivered===false)st.delivered=d.delivered;
+  if(d.shown===true||d.shown===false)st.shown=d.shown;
+  if(d.marketing&&MARKETING.includes(String(d.marketing).toUpperCase()))st.marketing=String(d.marketing).toUpperCase();
+  ST=st;
+  const den=normDenier(d.denier_number??d.yarn_type_raw);
+  setForm({deliveryDate:today(),productionDate:d.production_date||'',company:d.company||'',denier:den||'100D',
+    color:/white|হোয়াইট|সাদা/i.test(d.color||d.yarn_type_raw||'')?'White':(/black|ব্ল্যাক|কালো/i.test(d.color||d.yarn_type_raw||'')?'Black':''),
+    beamCm:num(d.beam_cm),totalKg:num(d.total_kg),beamKg:num(d.beam_kg),yarnKg:num(d.yarn_kg),lines:num(d.lines),note:''});
+  const info=[];if(d.yarn_type_raw)info.push('শিটে লেখা: '+d.yarn_type_raw+(den?' → '+den:''));if(d.lines_formula)info.push('লাইনের হিসাব: '+d.lines_formula);
+  if(d.instruction_text)info.push('আপনি বলেছেন: "'+d.instruction_text+'"');
+  $('rawInfo').innerHTML=info.map(esc).join('<br>');
+  $('revTitle').textContent='মিলিয়ে দেখুন, তারপর সেভ করুন';
+  drawChips();showStep('stepReview');checkWarn(d);
+}
+function setForm(v){['deliveryDate','productionDate','company','denier','color','beamCm','totalKg','beamKg','yarnKg','lines','note','shownDate'].forEach(k=>{$('e_'+k).value=v[k]??''})}
+function calcW(changed){const t=num($('e_totalKg').value),b=num($('e_beamKg').value),y=num($('e_yarnKg').value);
+  if(changed!=='yarn'&&t!==null&&b!==null)$('e_yarnKg').value=+(t-b).toFixed(2);
+  checkWarn(LAST_AI||{})}
+function checkWarn(d){
+  const w=[];['e_totalKg','e_beamKg','e_yarnKg','e_lines','e_company','e_beamCm'].forEach(i=>$(i).classList.remove('inp-warn'));
+  const t=num($('e_totalKg').value),b=num($('e_beamKg').value),y=num($('e_yarnKg').value);
+  if(t!==null&&b!==null&&y!==null&&Math.abs(t-b-y)>0.6){w.push(`ওজন মিলছে না: ${t} − ${b} = ${+(t-b).toFixed(2)}, কিন্তু সুতা লেখা ${y}`);['e_totalKg','e_beamKg','e_yarnKg'].forEach(i=>$(i).classList.add('inp-warn'))}
+  if(y===null){w.push('সুতার ওজন পাওয়া যায়নি');$('e_yarnKg').classList.add('inp-warn')}
+  if(b===null){w.push('বিমের ওজন পাওয়া যায়নি');$('e_beamKg').classList.add('inp-warn')}
+  if(!$('e_company').value.trim()){w.push('কোম্পানির নাম পাওয়া যায়নি');$('e_company').classList.add('inp-warn')}
+  if(num($('e_lines').value)===null){w.push('লাইন পাওয়া যায়নি');$('e_lines').classList.add('inp-warn')}
+  if(num($('e_beamCm').value)===null){w.push('বিমের সাইজ (cm) পাওয়া যায়নি');$('e_beamCm').classList.add('inp-warn')}
+  if(d.lines_formula){const m=String(d.lines_formula).replace(/[×X*]/g,'x').match(/(\d+)\s*x\s*(\d+)\s*([+-]\s*\d+)?/i);
+    if(m){const calc=(+m[1])*(+m[2])+(m[3]?parseInt(m[3].replace(/\s/g,'')):0);const L=num($('e_lines').value);
+      if(L!==null&&calc!==L){w.push(`লাইনের হিসাব ${d.lines_formula} — গুণ করলে হয় ${calc}, লেখা আছে ${L}`);$('e_lines').classList.add('inp-warn')}}}
+  (d.doubts||[]).forEach(x=>w.push(x));
+  if(ST.shown===null)w.push('দেখানো হয়েছে নাকি হয়নি — নিচে বেছে দিন');
+  $('warns').innerHTML=w.map(x=>`<div class="warn">⚠️ ${esc(x)}</div>`).join('');
+}
+function manualEntry(){LAST_AI=null;setForm({deliveryDate:today(),denier:'100D',color:'Black'});$('rawInfo').innerHTML='';
+  $('revTitle').textContent='হাতে এন্ট্রি';drawChips();showStep('stepReview');checkWarn({})}
+
+async function saveRecord(){
+  if(ST.shown===null){toast('দেখানো হয়েছে নাকি হয়নি বেছে দিন');return}
+  if(!$('e_company').value.trim()){toast('কোম্পানির নাম দিন');return}
+  const v={deliveryDate:$('e_deliveryDate').value||today(),productionDate:$('e_productionDate').value.trim(),company:$('e_company').value.trim(),
+    denier:$('e_denier').value,color:$('e_color').value,beamCm:num($('e_beamCm').value),totalKg:num($('e_totalKg').value),beamKg:num($('e_beamKg').value),
+    yarnKg:num($('e_yarnKg').value),lines:num($('e_lines').value),note:$('e_note').value.trim(),delivered:!!ST.delivered,shown:!!ST.shown,marketing:ST.marketing||''};
+  const sdv=v.shown?($('e_shownDate').value||v.deliveryDate):'';
+  let r;
+  if(EDIT_ID){r=RECS.find(x=>x.id===EDIT_ID);const wasShown=r.shown;Object.assign(r,v);r.shownDate=sdv}
+  else{const sn=(await DB.getMeta('nextSerial'))||1;await DB.setMeta('nextSerial',sn+1);
+    r={id:'r'+Date.now()+Math.random().toString(36).slice(2,6),serial:sn,createdAt:new Date().toISOString(),shownDate:sdv,...v};
+    RECS.push(r);if(PHOTO){try{await DB.putPhoto(r.id,PHOTO)}catch(e){}}}
+  await DB.put(r);closeSheet();setTab(r.shown?'yes':'no');toast(`#${r.serial} সেভ হয়েছে → ${r.shown?'দেখানো হয়েছে':'দেখানো হয়নি'}`)
+}
+function editRec(id){const r=RECS.find(x=>x.id===id);EDIT_ID=id;LAST_AI=null;ST={delivered:r.delivered,shown:r.shown,marketing:r.marketing||''};
+  setForm(r);$('rawInfo').innerHTML='';$('revTitle').textContent='এডিট #'+r.serial;drawChips();showStep('stepReview');$('scanSheet').classList.add('on');checkWarn({})}
+
+/* ================== রিপোর্ট ================== */
+/* দেখানো এন্ট্রি দেখানোর তারিখে গোনা হয়, না দেখানোগুলো ডেলিভারির তারিখে */
+const dKey=r=>r.shown?(r.shownDate||r.deliveryDate):r.deliveryDate;
+function repRows(){const f=$('rFrom').value,t=$('rTo').value,l=$('rList').value,mk=$('rMk').value,co=$('rCo').value.trim().toLowerCase();
+  return RECS.filter(r=>(!f||dKey(r)>=f)&&(!t||dKey(r)<=t)&&(l==='all'||(l==='yes')===!!r.shown)&&(!mk||r.marketing===mk)&&(!co||(r.company||'').toLowerCase().includes(co)))
+    .sort((a,b)=>a.serial-b.serial)}
+const sum=(rs,k)=>+rs.reduce((a,r)=>a+(num(r[k])||0),0).toFixed(2);
+function groupSum(rs,key){const g={};rs.forEach(r=>{const k=r[key]||'—';(g[k]=g[k]||[]).push(r)});return Object.entries(g).map(([k,v])=>[k,v.length,sum(v,'yarnKg'),sum(v,'beamKg')])}
+function renderReport(){const rs=repRows();
+  const tbl=(title,rows)=>`<div class="sec">${title}</div><table class="sum"><tr><th></th><th>বিম</th><th>সুতা কেজি</th><th>বিম কেজি</th></tr>${rows.map(x=>`<tr><td>${esc(x[0])}</td><td>${x[1]}</td><td>${x[2]}</td><td>${x[3]}</td></tr>`).join('')}</table>`;
+  $('repOut').innerHTML=rs.length?`
+    <div class="row3"><div><span class="help">মোট বিম</span><div style="font-size:22px;font-weight:700">${rs.length}</div></div>
+    <div><span class="help">মোট সুতা</span><div style="font-size:22px;font-weight:700">${sum(rs,'yarnKg')}</div></div>
+    <div><span class="help">মোট বিম ওজন</span><div style="font-size:22px;font-weight:700">${sum(rs,'beamKg')}</div></div></div>
+    ${tbl('লিস্ট অনুযায়ী',[['দেখানো হয়নি',...(()=>{const a=rs.filter(r=>!r.shown);return[a.length,sum(a,'yarnKg'),sum(a,'beamKg')]})()],['দেখানো হয়েছে',...(()=>{const a=rs.filter(r=>r.shown);return[a.length,sum(a,'yarnKg'),sum(a,'beamKg')]})()]])}
+    ${tbl('ডিনিয়ার অনুযায়ী',groupSum(rs,'denier'))}
+    ${tbl('মার্কেটিং অনুযায়ী',groupSum(rs,'marketing'))}
+    ${tbl('কোম্পানি অনুযায়ী',groupSum(rs,'company'))}`
+    :'<div class="empty">এই ফিল্টারে কোনো এন্ট্রি নেই</div>'}
+
+const COLS=[['serial','সিরিয়াল'],['deliveryDate','ডেলিভারি তারিখ'],['productionDate','বানানোর তারিখ'],['company','কোম্পানি'],['denier','ডিনিয়ার'],['color','রং'],
+  ['beamCm','বিম (cm)'],['totalKg','টোটাল ওজন (কেজি)'],['beamKg','বিমের ওজন (কেজি)'],['yarnKg','সুতার ওজন (কেজি)'],['lines','লাইন'],['marketing','মার্কেটিং'],
+  ['delivered','ডেলিভারি'],['shown','স্ট্যাটাস'],['shownDate','দেখানোর তারিখ'],['note','নোট']];
+function toRow(r){return COLS.map(([k])=>k==='delivered'?(r.delivered?'ডেলিভারি ডান':'হয়নি'):k==='shown'?(r.shown?'দেখানো হয়েছে':'দেখানো হয়নি'):
+  (k==='deliveryDate'||k==='shownDate')?fmtD(r[k]):(r[k]??''))}
+function makeSheet(rs,shownSheet){const cols=shownSheet?[COLS[0],COLS[14],...COLS.slice(1,14),COLS[15]]:COLS.filter(c=>c[0]!=='shownDate');
+  const rowOf=r=>{const full=toRow(r);return cols.map(c=>full[COLS.indexOf(c)])};
+  const aoa=[cols.map(c=>c[1]),...rs.map(rowOf)];
+  if(rs.length){const t=cols.map(c=>({totalKg:sum(rs,'totalKg'),beamKg:sum(rs,'beamKg'),yarnKg:sum(rs,'yarnKg'),company:'মোট'}[c[0]]??''));aoa.push(t)}
+  const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=cols.map(([k,h])=>({wch:Math.max(h.length+2,k==='company'?22:10)}));return ws}
+async function exportExcel(){const rs=repRows();if(!rs.length){toast('এক্সপোর্ট করার মতো এন্ট্রি নেই');return}
+  const wb=XLSX.utils.book_new();const l=$('rList').value;
+  if(l!=='yes')XLSX.utils.book_append_sheet(wb,makeSheet(rs.filter(r=>!r.shown),false),'দেখানো হয়নি');
+  if(l!=='no')XLSX.utils.book_append_sheet(wb,makeSheet(rs.filter(r=>r.shown).sort((a,b)=>dKey(a).localeCompare(dKey(b))||a.serial-b.serial),true),'দেখানো হয়েছে');
+  const s=[['ফিল্টার',`${fmtD($('rFrom').value)} থেকে ${fmtD($('rTo').value)}`,$('rMk').value||'সব মার্কেটিং'],[],['ভাগ','বিম সংখ্যা','সুতা (কেজি)','বিম ওজন (কেজি)']];
+  [['দেখানো হয়নি',rs.filter(r=>!r.shown)],['দেখানো হয়েছে',rs.filter(r=>r.shown)]].forEach(([n,a])=>s.push([n,a.length,sum(a,'yarnKg'),sum(a,'beamKg')]));
+  s.push([]);s.push(['ডিনিয়ার','বিম সংখ্যা','সুতা (কেজি)','বিম ওজন (কেজি)']);groupSum(rs,'denier').forEach(x=>s.push(x));
+  s.push([]);s.push(['মার্কেটিং','বিম সংখ্যা','সুতা (কেজি)','বিম ওজন (কেজি)']);groupSum(rs,'marketing').forEach(x=>s.push(x));
+  s.push([]);s.push(['কোম্পানি','বিম সংখ্যা','সুতা (কেজি)','বিম ওজন (কেজি)']);groupSum(rs,'company').forEach(x=>s.push(x));
+  const ws=XLSX.utils.aoa_to_sheet(s);ws['!cols']=[{wch:22},{wch:12},{wch:14},{wch:16}];XLSX.utils.book_append_sheet(wb,ws,'সারাংশ');
+  const name=`Beam-Report-${$('rFrom').value||'all'}-to-${$('rTo').value||'all'}.xlsx`;
+  await saveFile(name,XLSX.write(wb,{bookType:'xlsx',type:'base64'}),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',true)}
+
+/* ফাইল সেভ/শেয়ার — ফোনে শেয়ার মেনু খুলবে, ব্রাউজারে ডাউনলোড হবে */
+async function saveFile(name,data,mime,isB64){
+  const P=window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform()?Capacitor.Plugins:null;
+  if(P&&P.Filesystem){
+    try{const w=await P.Filesystem.writeFile({path:name,data:isB64?data:btoa(unescape(encodeURIComponent(data))),directory:'CACHE'});
+      if(P.Share){await P.Share.share({title:name,files:[w.uri],dialogTitle:'ফাইলটা কোথায় পাঠাবেন/রাখবেন?'}).catch(async()=>{await P.Share.share({title:name,url:w.uri})})}
+      try{await P.Filesystem.writeFile({path:name,data:isB64?data:btoa(unescape(encodeURIComponent(data))),directory:'DOCUMENTS'});toast('Documents ফোল্ডারেও রাখা হয়েছে')}catch(e){}
+      return}catch(e){toast('ফাইল সেভ করা গেল না: '+e.message,4000);return}}
+  const blob=isB64?new Blob([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],{type:mime}):new Blob([data],{type:mime});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
+
+/* ================== সেটিংস ও ব্যাকআপ ================== */
+async function openSettings(){$('sKey').value=localStorage.getItem('gkey')||'';$('sModel').value=localStorage.getItem('gmodel')||'';$('keyMsg').textContent='';
+  $('nextSn').textContent=(await DB.getMeta('nextSerial'))||1;$('setSheet').classList.add('on')}
+function saveSettings(){localStorage.setItem('gkey',$('sKey').value.trim());localStorage.setItem('gmodel',$('sModel').value);toast('সেভ হয়েছে');closeSheet()}
+async function testKey(){localStorage.setItem('gkey',$('sKey').value.trim());localStorage.setItem('gmodel',$('sModel').value);$('keyMsg').textContent='টেস্ট হচ্ছে…';
+  try{const {model}=await callGemini([{text:'Reply with the single word OK'}],{json:false});$('keyMsg').innerHTML='✅ key কাজ করছে (মডেল: '+esc(model)+')'}
+  catch(e){$('keyMsg').innerHTML='❌ '+(e.message==='BADKEY'||e.message==='NOKEY'?'key ভুল বা খালি':esc(e.message))}}
+async function backup(){const data={app:'beam-khata',v:1,at:new Date().toISOString(),nextSerial:(await DB.getMeta('nextSerial'))||1,records:RECS};
+  await saveFile(`beam-khata-backup-${today()}.json`,JSON.stringify(data),'application/json',false)}
+async function restore(inp){const f=inp.files&&inp.files[0];inp.value='';if(!f)return;
+  try{const d=JSON.parse(await f.text());if(d.app!=='beam-khata'||!Array.isArray(d.records))throw 0;
+    if(!await confirmBox('ব্যাকআপ ফেরত আনবেন?',`ব্যাকআপে ${d.records.length}টা এন্ট্রি আছে। এখনকার সব এন্ট্রি মুছে ব্যাকআপেরগুলো বসবে।`))return;
+    await DB.clearRecords();for(const r of d.records)await DB.put(r);await DB.setMeta('nextSerial',d.nextSerial||d.records.reduce((m,r)=>Math.max(m,r.serial),0)+1);
+    RECS=await DB.all();renderAll();closeSheet();toast('ব্যাকআপ ফেরত এসেছে')}catch(e){toast('এটা সঠিক ব্যাকআপ ফাইল না')}}
+
+init();
+</script>
+</body>
+</html>
