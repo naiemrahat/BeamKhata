@@ -75,6 +75,7 @@ table.sum th:first-child,table.sum td:first-child{text-align:left}
 .selbox{display:inline}
 .big{font-size:21px;font-weight:700}
 .mon{border-left:3px solid #ffb300;padding-left:8px;margin-top:10px}
+.bd.job{background:#efe6fb;color:#5b2d91}
 .bd.tk{background:#fff4d6;color:#7a5200;font-weight:700}
 </style>
 </head>
@@ -114,6 +115,8 @@ table.sum th:first-child,table.sum td:first-child{text-align:left}
         <div><label class="f">মার্কেটিং</label>
           <select id="rMk" onchange="renderReport()"><option value="">সব</option><option>EDAN</option><option>SUJAN</option></select></div>
       </div>
+      <label class="f">অর্ডারের ধরন</label>
+      <select id="rType" onchange="renderReport()"><option value="">সব</option><option value="own">সুতা সহ (আমাদের সুতা)</option><option value="job">শুধু ওয়ার্পিং চার্জ (ওদের সুতা)</option></select>
       <label class="f">কোম্পানি (খালি রাখলে সব)</label>
       <input id="rCo" oninput="renderReport()" placeholder="যেমন Arafat Label">
       <div class="help" style="margin-top:6px">দেখানো এন্ট্রি দেখানোর তারিখ ধরে গোনা হয়, আর না দেখানো এন্ট্রি ডেলিভারির তারিখ ধরে।</div>
@@ -121,7 +124,7 @@ table.sum th:first-child,table.sum td:first-child{text-align:left}
     <div class="card" id="repOut"></div>
     <button class="btn pri full" onclick="exportExcel()">📊 পুরো রিপোর্ট Excel</button>
     <button class="btn ok full" style="margin-top:10px" onclick="exportSales()">📅 মাসিক সেলস Excel (Warp Section)</button>
-    <button class="btn full" style="margin-top:10px" onclick="$('rFrom').value='';$('rTo').value='';$('rCo').value='';$('rMk').value='';$('rList').value='all';renderReport()">সব ফিল্টার মুছুন (সব সময়ের হিসাব)</button>
+    <button class="btn full" style="margin-top:10px" onclick="$('rFrom').value='';$('rTo').value='';$('rCo').value='';$('rMk').value='';$('rList').value='all';$('rType').value='';renderReport()">সব ফিল্টার মুছুন (সব সময়ের হিসাব)</button>
   </div>
 </main>
 
@@ -332,6 +335,10 @@ function renderAll(){
 /* ================== লিস্ট ================== */
 const coKey=c=>String(c||'').trim().toLowerCase().replace(/\s+/g,' ');
 const typ=r=>(r.denier||'')+(r.color?' '+r.color:'');
+/* অর্ডারের ধরন: own = আমাদের সুতা (সুতা সহ বিক্রি), job = কাস্টমারের সুতা (শুধু ওয়ার্পিং চার্জ) */
+const isJob=r=>r.orderType==='job';
+const otype=r=>isJob(r)?'শুধু ওয়ার্পিং চার্জ':'সুতা সহ';
+const coLastType=co=>{const k=coKey(co);const rs=RECS.filter(r=>coKey(r.company)===k&&r.orderType).sort((a,b)=>b.serial-a.serial);return rs[0]?rs[0].orderType:''};
 let OPEN=new Set(), SEL=new Set();
 function beamCard(r){return `
   <div class="card beam">
@@ -350,6 +357,7 @@ function beamCard(r){return `
     <div class="badges">
       <span class="bd ${r.delivered?'ok':'no'}">${r.delivered?'✓ ডেলিভারি ডান':'✗ ডেলিভারি হয়নি'}</span>
       ${r.marketing?`<span class="bd mk">${esc(r.marketing)}</span>`:''}
+      ${isJob(r)?'<span class="bd job">⚙️ শুধু ওয়ার্পিং চার্জ</span>':''}
       ${num(r.billAmount)?`<span class="bd tk">৳ ${tk(r.billAmount)}${r.billNo?' · বিল '+esc(r.billNo):''}</span>`:(r.shown?'<span class="bd no">বিলের টাকা বাকি</span>':'')}
       ${r.note?`<span class="bd">${esc(r.note)}</span>`:''}
     </div>
@@ -372,7 +380,7 @@ function renderList(){
   const groups=Object.entries(g).map(([k,v])=>{v.key=k;v.items.sort((a,b)=>dKey(b).localeCompare(dKey(a))||b.serial-a.serial);v.last=dKey(v.items[0]);return v})
     .sort((a,b)=>b.last.localeCompare(a.last));
   $('list').innerHTML=groups.map(G=>{const open=OPEN.has(G.key)||!!q;
-    const types={};G.items.forEach(r=>{const t=typ(r);types[t]=(types[t]||0)+1});
+    const types={};G.items.forEach(r=>{const t=typ(r)+(isJob(r)?' ⚙️':'');types[t]=(types[t]||0)+1});
     const selN=G.items.filter(r=>SEL.has(r.id)).length;
     return `<div class="card grp">
       <div class="grp-h" onclick="toggleGrp('${esc(G.key)}')">
@@ -420,15 +428,18 @@ function chipsHTML(st,prefix){
   <div class="chips" style="margin-bottom:8px">
     <button class="chip g ${st.shown===true?'on':''}" onclick="setSt('${prefix}','shown',true)">দেখানো হয়েছে</button>
     <button class="chip r ${st.shown===false?'on':''}" onclick="setSt('${prefix}','shown',false)">দেখানো হয়নি</button></div>
+  <div class="chips" style="margin-bottom:8px">
+    <button class="chip ${st.orderType==='own'?'on':''}" onclick="setSt('${prefix}','orderType','own')">🧵 আমাদের সুতা</button>
+    <button class="chip ${st.orderType==='job'?'on':''}" onclick="setSt('${prefix}','orderType','job')">⚙️ ওদের সুতা (শুধু ওয়ার্পিং চার্জ)</button></div>
   <div class="chips">${MARKETING.map(m=>`<button class="chip ${st.marketing===m?'on':''}" onclick="setSt('${prefix}','marketing','${st.marketing===m?'':m}')">${m==='EDAN'?'ইদান (EDAN)':'সুজন (SUJAN)'}</button>`).join('')}</div>`;
 }
-let ST={delivered:true,shown:null,marketing:''};
+let ST={delivered:true,shown:null,marketing:'',orderType:''};
 function setSt(prefix,k,v){ST[k]=v;drawChips()}
 function drawChips(){$('chipsCap').innerHTML=chipsHTML(ST,'c');$('chipsRev').innerHTML=chipsHTML(ST,'r');$('sdWrap').classList.toggle('hidden',ST.shown!==true);if(ST.shown===true&&!$('e_shownDate').value)$('e_shownDate').value=$('e_deliveryDate').value||today()}
 
 /* ================== স্ক্যান ================== */
 function showStep(s){['stepCapture','stepLoading','stepReview'].forEach(x=>$(x).classList.toggle('hidden',x!==s))}
-function openScan(){EDIT_ID=null;PHOTO=null;AUDIO=null;LAST_AI=null;ST={delivered:true,shown:null,marketing:''};
+function openScan(){EDIT_ID=null;PHOTO=null;AUDIO=null;LAST_AI=null;ST={delivered:true,shown:null,marketing:'',orderType:''};
   $('prev').style.display='none';$('instr').value='';$('readBtn').disabled=true;$('micTxt').textContent='চাপ দিয়ে বলা শুরু করুন, শেষ হলে আবার চাপুন';
   drawChips();showStep('stepCapture');$('scanSheet').classList.add('on')}
 function closeSheet(){if(REC)stopRec(true);document.querySelectorAll('.sheet').forEach(s=>s.classList.remove('on'));if(cfRes){cfRes(false);cfRes=null}}
@@ -484,11 +495,12 @@ The owner also gives an instruction (audio in Bangla/English, and/or text). From
 - delivered: true if he says delivered / ডেলিভারি হয়েছে / ডেলিভারি ডান; false if he says not delivered; null if not mentioned.
 - shown: true if "দেখানো হয়েছে" / shown / bill shown; false if "দেখানো হয়নি"/"দেখানো হয় নাই"/not shown; null if not mentioned.
 - marketing: "EDAN" if he mentions ইদান/এদান/Edan, "SUJAN" if সুজন/Sujan, else null.
+- order_type: "job" if he says the customer supplied their own yarn and only the warping charge is billed (ওদের সুতা / কাস্টমারের সুতা / পার্টির সুতা / শুধু ওয়ার্পিং চার্জ / warping charge only); "own" if he says it is our yarn (আমাদের সুতা / নিজের সুতা); null if not mentioned.
 - instruction_text: a short transcript of what he said.
 
 doubts: list (in Bangla) any value you are not sure about, e.g. hard-to-read digits or weights that do not add up. Empty list if confident.
 
-Return ONLY JSON with keys: company, production_date, yarn_type_raw, denier_number, color, lines_formula, lines, beam_cm, total_kg, beam_kg, yarn_kg, delivered, shown, marketing, instruction_text, doubts.`;
+Return ONLY JSON with keys: company, production_date, yarn_type_raw, denier_number, color, lines_formula, lines, beam_cm, total_kg, beam_kg, yarn_kg, delivered, shown, marketing, order_type, instruction_text, doubts.`;
 
 let SCAN_ABORT=null, LOAD_T0=0, LOAD_TM=null;
 function loadMsg(m){$('loadTxt').innerHTML=esc(m)+'<br><span class="help">'+Math.round((Date.now()-LOAD_T0)/1000)+' সেকেন্ড</span>'}
@@ -605,6 +617,8 @@ function fillReview(d){
   if(d.delivered===true||d.delivered===false)st.delivered=d.delivered;
   if(d.shown===true||d.shown===false)st.shown=d.shown;
   if(d.marketing&&MARKETING.includes(String(d.marketing).toUpperCase()))st.marketing=String(d.marketing).toUpperCase();
+  if(d.order_type==='job'||d.order_type==='own')st.orderType=d.order_type;
+  else if(!st.orderType)st.orderType=coLastType(d.company)||'own';
   ST=st;
   const den=normDenier(d.denier_number??d.yarn_type_raw);
   setForm({deliveryDate:today(),productionDate:d.production_date||'',company:d.company||'',denier:den||'100D',
@@ -636,7 +650,7 @@ function checkWarn(d){
   if(ST.shown===null)w.push('দেখানো হয়েছে নাকি হয়নি — নিচে বেছে দিন');
   $('warns').innerHTML=w.map(x=>`<div class="warn">⚠️ ${esc(x)}</div>`).join('');
 }
-function manualEntry(){LAST_AI=null;setForm({deliveryDate:today(),denier:'100D',color:'Black'});$('rawInfo').innerHTML='';
+function manualEntry(){LAST_AI=null;if(!ST.orderType)ST.orderType='own';setForm({deliveryDate:today(),denier:'100D',color:'Black'});$('rawInfo').innerHTML='';
   $('revTitle').textContent='হাতে এন্ট্রি';drawChips();showStep('stepReview');checkWarn({})}
 
 async function saveRecord(){
@@ -644,7 +658,7 @@ async function saveRecord(){
   if(!$('e_company').value.trim()){toast('কোম্পানির নাম দিন');return}
   const v={deliveryDate:$('e_deliveryDate').value||today(),productionDate:$('e_productionDate').value.trim(),company:$('e_company').value.trim(),
     denier:$('e_denier').value,color:$('e_color').value,beamCm:num($('e_beamCm').value),totalKg:num($('e_totalKg').value),beamKg:num($('e_beamKg').value),
-    yarnKg:num($('e_yarnKg').value),lines:num($('e_lines').value),note:$('e_note').value.trim(),billAmount:num($('e_billAmount').value),billNo:$('e_billNo').value.trim(),delivered:!!ST.delivered,shown:!!ST.shown,marketing:ST.marketing||''};
+    yarnKg:num($('e_yarnKg').value),lines:num($('e_lines').value),note:$('e_note').value.trim(),billAmount:num($('e_billAmount').value),billNo:$('e_billNo').value.trim(),delivered:!!ST.delivered,shown:!!ST.shown,marketing:ST.marketing||'',orderType:ST.orderType||coLastType($('e_company').value)||'own'};
   const sdv=v.shown?($('e_shownDate').value||v.deliveryDate):'';
   let r;
   if(EDIT_ID){r=RECS.find(x=>x.id===EDIT_ID);const wasShown=r.shown;Object.assign(r,v);r.shownDate=sdv}
@@ -653,14 +667,15 @@ async function saveRecord(){
     RECS.push(r);if(PHOTO){try{await DB.putPhoto(r.id,PHOTO)}catch(e){}}}
   await DB.put(r);closeSheet();setTab(r.shown?'yes':'no');toast(`#${r.serial} সেভ হয়েছে → ${r.shown?'দেখানো হয়েছে':'দেখানো হয়নি'}`)
 }
-function editRec(id){const r=RECS.find(x=>x.id===id);EDIT_ID=id;LAST_AI=null;ST={delivered:r.delivered,shown:r.shown,marketing:r.marketing||''};
+function editRec(id){const r=RECS.find(x=>x.id===id);EDIT_ID=id;LAST_AI=null;ST={delivered:r.delivered,shown:r.shown,marketing:r.marketing||'',orderType:r.orderType||'own'};
   setForm(r);$('rawInfo').innerHTML='';$('revTitle').textContent='এডিট #'+r.serial;drawChips();showStep('stepReview');$('scanSheet').classList.add('on');checkWarn({})}
 
 /* ================== রিপোর্ট ================== */
 /* দেখানো এন্ট্রি দেখানোর তারিখে গোনা হয়, না দেখানোগুলো ডেলিভারির তারিখে */
 const dKey=r=>r.shown?(r.shownDate||r.deliveryDate):r.deliveryDate;
+const typeOk=r=>{const t=$('rType').value;return !t||(t==='job')===isJob(r)};
 function repRows(){const f=$('rFrom').value,t=$('rTo').value,l=$('rList').value,mk=$('rMk').value,co=$('rCo').value.trim().toLowerCase();
-  return RECS.filter(r=>(!f||dKey(r)>=f)&&(!t||dKey(r)<=t)&&(l==='all'||(l==='yes')===!!r.shown)&&(!mk||r.marketing===mk)&&(!co||coKey(r.company).includes(coKey(co))))
+  return RECS.filter(r=>(!f||dKey(r)>=f)&&(!t||dKey(r)<=t)&&(l==='all'||(l==='yes')===!!r.shown)&&(!mk||r.marketing===mk)&&typeOk(r)&&(!co||coKey(r.company).includes(coKey(co))))
     .sort((a,b)=>a.serial-b.serial)}
 const sum=(rs,k)=>+rs.reduce((a,r)=>a+(num(r[k])||0),0).toFixed(2);
 const tk=n=>(+n||0).toLocaleString('en-IN');
@@ -682,56 +697,68 @@ function renderReport(){const rs=repRows();const shown=rs.filter(r=>r.shown);
     <div class="row3"><div><span class="help">মোট বিম</span><div class="big">${rs.length}</div></div>
     <div><span class="help">মোট সুতা (কেজি)</span><div class="big">${sum(rs,'yarnKg')}</div></div>
     <div><span class="help">সেলস (৳, দেখানো)</span><div class="big">${tk(sum(shown,'billAmount'))}</div></div></div>
+    <div class="row2" style="margin-top:8px"><div><span class="help">🧵 সুতা সহ বিক্রি</span><div class="big" style="font-size:17px">৳${tk(sum(shown.filter(r=>!isJob(r)),'billAmount'))} · ${sum(shown.filter(r=>!isJob(r)),'yarnKg')} কেজি</div></div>
+    <div><span class="help">⚙️ শুধু ওয়ার্পিং চার্জ</span><div class="big" style="font-size:17px">৳${tk(sum(shown.filter(isJob),'billAmount'))} · ${shown.filter(isJob).length}টা বিম</div></div></div>
     ${noBill(shown)?`<div class="warn">⚠️ দেখানো ${noBill(shown)}টা বিমের বিলের টাকা এখনো দেওয়া হয়নি</div>`:''}
     ${tbl('লিস্ট অনুযায়ী',[['দেখানো হয়নি',...(a=>[a.length,sum(a,'yarnKg'),sum(a,'billAmount')])(rs.filter(r=>!r.shown))],['দেখানো হয়েছে',...(a=>[a.length,sum(a,'yarnKg'),sum(a,'billAmount')])(shown)]])}
-    ${months.length?`<div class="sec" style="font-size:17px;margin-top:18px">📅 মাসিক সেলস (Warp Section)</div>${tbl('',months,'মাস')}`:''}
+    ${months.length?`<div class="sec" style="font-size:17px;margin-top:18px">📅 মাসিক সেলস (Warp Section)</div><div class="help">⚙️ = শুধু ওয়ার্পিং চার্জ (কাস্টমারের সুতা)</div>${tbl('',months,'মাস')}`:''}
     ${months.map(m=>`<div class="mon"><div class="sec">${m[0]} — ${m[1]}টা বিম · ${m[2]} কেজি · ৳${tk(m[3])}</div>
-      ${tbl('',groupBy(m[4],typ,typeCmp),'ধরন')}
+      ${tbl('',groupBy(m[4],otype),'অর্ডারের ধরন')}
+      ${tbl('',groupBy(m[4],r=>typ(r)+(isJob(r)?' ⚙️':''),typeCmp),'ধরন')}
       ${tbl('',groupBy(m[4],r=>r.marketing||'—'),'মার্কেটিং')}
       ${noBill(m[4])?`<div class="help">বিল বাকি: ${noBill(m[4])}টা</div>`:''}</div>`).join('')}
+    ${tbl('অর্ডারের ধরন অনুযায়ী (সব)',groupBy(rs,otype))}
     ${tbl('ধরন অনুযায়ী (সব)',groupBy(rs,typ,typeCmp))}
     ${tbl('মার্কেটিং অনুযায়ী (সব)',groupBy(rs,r=>r.marketing||'—'))}
     ${tbl('কোম্পানি অনুযায়ী',groupBy(rs,r=>r.company||'—'))}
     ${$('rCo').value.trim()?`<div class="sec">${esc($('rCo').value)} — তারিখ অনুযায়ী পুরো হিসাব</div><table class="sum"><tr><th>তারিখ</th><th>ধরন</th><th>কেজি</th><th>টাকা</th><th>অবস্থা</th></tr>${[...rs].sort((a,b)=>a.deliveryDate.localeCompare(b.deliveryDate)||a.serial-b.serial).map(r=>`<tr><td>${fmtD(r.deliveryDate)}</td><td>${esc(typ(r))}</td><td>${r.yarnKg??''}</td><td>${num(r.billAmount)?tk(r.billAmount):'—'}</td><td>${r.shown?'দেখানো '+fmtD(r.shownDate):'বাকি'}</td></tr>`).join('')}</table>`:''}`
     :'<div class="empty">এই ফিল্টারে কোনো এন্ট্রি নেই</div>'}
 
-const COLS=[['serial','সিরিয়াল'],['deliveryDate','ডেলিভারি তারিখ'],['shownDate','দেখানোর তারিখ'],['productionDate','বানানোর তারিখ'],['company','কোম্পানি'],['denier','ডিনিয়ার'],['color','ধরন'],
+const COLS=[['serial','সিরিয়াল'],['deliveryDate','ডেলিভারি তারিখ'],['shownDate','দেখানোর তারিখ'],['productionDate','বানানোর তারিখ'],['company','কোম্পানি'],['denier','ডিনিয়ার'],['color','ধরন'],['orderType','অর্ডারের ধরন'],
   ['beamCm','বিম (cm)'],['totalKg','টোটাল ওজন (কেজি)'],['beamKg','বিমের ওজন (কেজি)'],['yarnKg','সুতার ওজন (কেজি)'],['lines','লাইন'],['billAmount','বিলের টাকা'],['billNo','চালান/বিল নং'],['marketing','মার্কেটিং'],
   ['delivered','ডেলিভারি'],['shown','স্ট্যাটাস'],['note','নোট']];
-const cell=(r,k)=>k==='delivered'?(r.delivered?'ডেলিভারি ডান':'হয়নি'):k==='shown'?(r.shown?'দেখানো হয়েছে':'দেখানো হয়নি'):(k==='deliveryDate'||k==='shownDate')?fmtD(r[k]):(r[k]??'');
+const cell=(r,k)=>k==='orderType'?otype(r):k==='delivered'?(r.delivered?'ডেলিভারি ডান':'হয়নি'):k==='shown'?(r.shown?'দেখানো হয়েছে':'দেখানো হয়নি'):(k==='deliveryDate'||k==='shownDate')?fmtD(r[k]):(r[k]??'');
 function makeSheet(rs,shownSheet){let cols=COLS.filter(c=>shownSheet||!['shownDate','billAmount','billNo'].includes(c[0]));
   if(shownSheet)cols=[cols[0],cols[2],cols[1],...cols.slice(3)];
   const aoa=[cols.map(c=>c[1]),...rs.map(r=>cols.map(([k])=>cell(r,k)))];
   if(rs.length)aoa.push(cols.map(([k])=>({totalKg:sum(rs,'totalKg'),beamKg:sum(rs,'beamKg'),yarnKg:sum(rs,'yarnKg'),billAmount:sum(rs,'billAmount'),company:'মোট'}[k]??'')));
   const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=cols.map(([k,h])=>({wch:Math.max(h.length+2,k==='company'?22:10)}));return ws}
-const DET=[['deliveryDate','ডেলিভারি তারিখ'],['shownDate','দেখানোর তারিখ'],['serial','সিরিয়াল'],['company','কোম্পানি'],['denier','ডিনিয়ার'],['color','ধরন'],['yarnKg','সুতার ওজন (কেজি)'],['billAmount','বিলের টাকা'],['billNo','চালান/বিল নং'],['marketing','মার্কেটিং'],['shown','স্ট্যাটাস']];
+const DET=[['deliveryDate','ডেলিভারি তারিখ'],['shownDate','দেখানোর তারিখ'],['serial','সিরিয়াল'],['company','কোম্পানি'],['denier','ডিনিয়ার'],['color','ধরন'],['orderType','অর্ডারের ধরন'],['yarnKg','সুতার ওজন (কেজি)'],['billAmount','বিলের টাকা'],['billNo','চালান/বিল নং'],['marketing','মার্কেটিং'],['shown','স্ট্যাটাস']];
 const detRow=r=>DET.map(([k])=>cell(r,k));
 function companySheet(rs){const aoa=[DET.map(c=>c[1])];const g={};rs.forEach(r=>{const k=coKey(r.company)||'—';(g[k]=g[k]||[]).push(r)});
   Object.values(g).sort((a,b)=>String(a[0].company).localeCompare(String(b[0].company))).forEach(it=>{
     it.sort((a,b)=>a.deliveryDate.localeCompare(b.deliveryDate)||a.serial-b.serial);it.forEach(r=>aoa.push(detRow(r)));
     const sh=it.filter(r=>r.shown),ns=it.filter(r=>!r.shown);
-    aoa.push(['','','',`${it[0].company||'—'} মোট: ${it.length}টা (দেখানো ${sh.length}, বাকি ${ns.length})`,'','',sum(it,'yarnKg'),sum(it,'billAmount'),'','',`বাকি সুতা ${sum(ns,'yarnKg')} কেজি`]);aoa.push([])});
+    aoa.push(['','','',`${it[0].company||'—'} মোট: ${it.length}টা (দেখানো ${sh.length}, বাকি ${ns.length})`,'','','',sum(it,'yarnKg'),sum(it,'billAmount'),'','',`বাকি সুতা ${sum(ns,'yarnKg')} কেজি`]);aoa.push([])});
   const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=DET.map(([k])=>({wch:k==='company'?26:13}));return ws}
-/* Warp Section মাসিক সেলস: মাস → ধরন (100D Black/White/Satin…) → লাইন ধরে হিসাব → মার্কেটিং */
+/* Warp Section মাসিক সেলস: মাস → অর্ডারের ধরন (সুতা সহ / শুধু ওয়ার্পিং চার্জ) → ধরন (100D Black…) → লাইন ধরে → মার্কেটিং */
+const own=rs=>rs.filter(r=>!isJob(r)),job=rs=>rs.filter(isJob);
+const moneyRow=(label,rs)=>[label,rs.length,sum(own(rs),'yarnKg'),sum(own(rs),'billAmount'),job(rs).length,sum(job(rs),'billAmount'),sum(rs,'billAmount')];
+const MONEY_H=['','মোট বিম','সুতা বিক্রি (কেজি)','সুতা সহ বিক্রি ৳','ওয়ার্পিং চার্জ বিম','ওয়ার্পিং চার্জ ৳','মোট সেলস ৳'];
 function salesSheet(shown,label){const H=['দেখানোর তারিখ','কোম্পানি','সুতা (কেজি)','বিলের টাকা','মার্কেটিং','চালান/বিল নং','ডেলিভারি তারিখ','সিরিয়াল'];
-  const aoa=[['WARP SECTION — মাসিক সেলস রিপোর্ট'],[label||''],[],['মাস','বিম সংখ্যা','সুতা (কেজি)','বিলের টাকা','বিল বাকি']];
-  const ms=monthRows(shown);ms.forEach(m=>aoa.push([m[0],m[1],m[2],m[3],noBill(m[4])||'']));
-  aoa.push(['সর্বমোট',shown.length,sum(shown,'yarnKg'),sum(shown,'billAmount'),noBill(shown)||'']);
+  const aoa=[['WARP SECTION — মাসিক সেলস রিপোর্ট'],[label||''],[],['মাস',...MONEY_H.slice(1),'বিল বাকি']];
+  const ms=monthRows(shown);ms.forEach(m=>aoa.push([...moneyRow(m[0],m[4]),noBill(m[4])||'']));
+  aoa.push([...moneyRow('সর্বমোট',shown),noBill(shown)||'']);
   ms.forEach(m=>{aoa.push([],[`========== ${m[0]} ==========`]);
-    groupBy(m[4],typ,typeCmp).forEach(([t,n,kg,taka,items])=>{aoa.push([],[t],H);
-      [...items].sort((a,b)=>(a.shownDate||'').localeCompare(b.shownDate||'')||a.serial-b.serial)
-        .forEach(r=>aoa.push([fmtD(r.shownDate),r.company||'',r.yarnKg??'',num(r.billAmount)??'বাকি',r.marketing||'',r.billNo||'',fmtD(r.deliveryDate),r.serial]));
-      aoa.push([`${t} মোট`,`${n}টা বিম`,kg,taka])});
-    aoa.push([],[`${m[0]} — ধরন অনুযায়ী`],['ধরন','বিম সংখ্যা','সুতা (কেজি)','বিলের টাকা']);groupBy(m[4],typ,typeCmp).forEach(x=>aoa.push(x.slice(0,4)));
-    aoa.push([],[`${m[0]} — মার্কেটিং অনুযায়ী সেলস`],['মার্কেটিং','বিম সংখ্যা','সুতা (কেজি)','বিলের টাকা']);groupBy(m[4],r=>r.marketing||'—').forEach(x=>aoa.push(x.slice(0,4)));
-    aoa.push([`${m[0]} মোট`,m[1],m[2],m[3]])});
-  aoa.push([],['========== পুরো সময়ের মার্কেটিং হিসাব =========='],['মার্কেটিং','বিম সংখ্যা','সুতা (কেজি)','বিলের টাকা']);
-  groupBy(shown,r=>r.marketing||'—').forEach(x=>aoa.push(x.slice(0,4)));
-  aoa.push(['সর্বমোট',shown.length,sum(shown,'yarnKg'),sum(shown,'billAmount')]);
-  const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=[{wch:20},{wch:24},{wch:13},{wch:13},{wch:12},{wch:14},{wch:15},{wch:9}];return ws}
-const rangeLabel=()=>`${$('rFrom').value?fmtD($('rFrom').value):'শুরু'} থেকে ${$('rTo').value?fmtD($('rTo').value):'আজ'}${$('rMk').value?' · '+$('rMk').value:''}${$('rCo').value.trim()?' · '+$('rCo').value.trim():''}`;
+    [['🧵 সুতা সহ বিক্রি (আমাদের সুতা)',own(m[4])],['⚙️ শুধু ওয়ার্পিং চার্জ (কাস্টমারের সুতা)',job(m[4])]].forEach(([sec,list])=>{if(!list.length)return;
+      aoa.push([],[`--- ${sec} ---`]);
+      groupBy(list,typ,typeCmp).forEach(([t,n,kg,taka,items])=>{aoa.push([],[t],H);
+        [...items].sort((a,b)=>(a.shownDate||'').localeCompare(b.shownDate||'')||a.serial-b.serial)
+          .forEach(r=>aoa.push([fmtD(r.shownDate),r.company||'',r.yarnKg??'',num(r.billAmount)??'বাকি',r.marketing||'',r.billNo||'',fmtD(r.deliveryDate),r.serial]));
+        aoa.push([`${t} মোট`,`${n}টা বিম`,kg,taka])});
+      aoa.push([`${sec} — মোট`,`${list.length}টা বিম`,sum(list,'yarnKg'),sum(list,'billAmount')])});
+    aoa.push([],[`${m[0]} — ধরন অনুযায়ী`],['ধরন','বিম সংখ্যা','সুতা (কেজি)','বিলের টাকা']);
+    groupBy(m[4],r=>typ(r)+(isJob(r)?' (ওয়ার্পিং চার্জ)':''),typeCmp).forEach(x=>aoa.push(x.slice(0,4)));
+    aoa.push([],[`${m[0]} — মার্কেটিং অনুযায়ী সেলস`],['মার্কেটিং',...MONEY_H.slice(1)]);
+    groupBy(m[4],r=>r.marketing||'—').forEach(x=>aoa.push(moneyRow(x[0],x[4])));
+    aoa.push(moneyRow(`${m[0]} মোট`,m[4]))});
+  aoa.push([],['========== পুরো সময়ের মার্কেটিং হিসাব =========='],['মার্কেটিং',...MONEY_H.slice(1)]);
+  groupBy(shown,r=>r.marketing||'—').forEach(x=>aoa.push(moneyRow(x[0],x[4])));
+  aoa.push(moneyRow('সর্বমোট',shown));
+  const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=[{wch:22},{wch:24},{wch:14},{wch:15},{wch:14},{wch:15},{wch:15},{wch:9}];return ws}
+const rangeLabel=()=>`${$('rFrom').value?fmtD($('rFrom').value):'শুরু'} থেকে ${$('rTo').value?fmtD($('rTo').value):'আজ'}${$('rMk').value?' · '+$('rMk').value:''}${$('rType').value?' · '+($('rType').value==='job'?'শুধু ওয়ার্পিং চার্জ':'সুতা সহ'):''}${$('rCo').value.trim()?' · '+$('rCo').value.trim():''}`;
 async function exportSales(){const mk=$('rMk').value,co=$('rCo').value.trim(),f=$('rFrom').value,t=$('rTo').value;
-  const shown=RECS.filter(r=>r.shown&&(!mk||r.marketing===mk)&&(!co||coKey(r.company).includes(coKey(co)))&&(!f||dKey(r)>=f)&&(!t||dKey(r)<=t));
+  const shown=RECS.filter(r=>r.shown&&(!mk||r.marketing===mk)&&typeOk(r)&&(!co||coKey(r.company).includes(coKey(co)))&&(!f||dKey(r)>=f)&&(!t||dKey(r)<=t));
   if(!shown.length){toast('এই সময়ে কোনো দেখানো (সেলস) এন্ট্রি নেই');return}
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,salesSheet(shown,rangeLabel()),'মাসিক সেলস');
   await saveFile(`Warp-Sales-${f||'all'}-to-${t||'all'}.xlsx`,XLSX.write(wb,{bookType:'xlsx',type:'base64'}),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',true)}
@@ -743,6 +770,7 @@ async function exportExcel(){const rs=repRows();if(!rs.length){toast('এক্�
   if(rs.some(r=>r.shown))XLSX.utils.book_append_sheet(wb,salesSheet(rs.filter(r=>r.shown),rangeLabel()),'মাসিক সেলস');
   const s=[['ফিল্টার',rangeLabel()],[],['ভাগ','বিম সংখ্যা','সুতা (কেজি)','বিলের টাকা']];
   [['দেখানো হয়নি',rs.filter(r=>!r.shown)],['দেখানো হয়েছে',rs.filter(r=>r.shown)]].forEach(([n,a])=>s.push([n,a.length,sum(a,'yarnKg'),sum(a,'billAmount')]));
+  s.push([],['অর্ডারের ধরন','বিম সংখ্যা','সুতা (কেজি)','বিলের টাকা']);groupBy(rs,otype).forEach(x=>s.push(x.slice(0,4)));
   s.push([],['ধরন','বিম সংখ্যা','সুতা (কেজি)','বিলের টাকা']);groupBy(rs,typ,typeCmp).forEach(x=>s.push(x.slice(0,4)));
   s.push([],['মার্কেটিং','বিম সংখ্যা','সুতা (কেজি)','বিলের টাকা']);groupBy(rs,r=>r.marketing||'—').forEach(x=>s.push(x.slice(0,4)));
   s.push([],['কোম্পানি','বিম সংখ্যা','সুতা (কেজি)','বিলের টাকা']);groupBy(rs,r=>r.company||'—').forEach(x=>s.push(x.slice(0,4)));
