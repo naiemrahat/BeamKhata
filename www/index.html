@@ -224,7 +224,7 @@ table.sum th:first-child,table.sum td:first-child{text-align:left}
       <button class="btn" onclick="document.getElementById('restIn').click()">⬆️ ফেরত আনুন</button>
     </div>
     <input type="file" id="restIn" accept=".json,application/json" class="hidden" onchange="restore(this)">
-    <div class="help" style="margin-top:8px">পরের সিরিয়াল নম্বর: <b id="nextSn"></b></div>
+    <div class="help" style="margin-top:8px">পরের সিরিয়াল নম্বর: <b id="nextSn"></b> · অ্যাপ ভার্সন: <b id="appVer"></b></div>
     <button class="btn full" style="margin-top:18px" onclick="closeSheet()">বন্ধ করুন</button>
   </div>
 </div>
@@ -234,6 +234,11 @@ table.sum th:first-child,table.sum td:first-child{text-align:left}
   <div class="panel">
     <h2>🧾 বিলের টাকা</h2>
     <div class="help" id="billFor"></div>
+    <div class="sec">সুতা কার? (অবশ্যই বেছে দিন)</div>
+    <div class="chips" id="billType">
+      <button class="chip" data-t="own" onclick="setBillType('own')">🧵 আমাদের সুতা</button>
+      <button class="chip" data-t="job" onclick="setBillType('job')">⚙️ কাস্টমারের সুতা (ওয়ার্পিং চার্জ)</button>
+    </div>
     <div class="row2" style="margin-top:10px">
       <button class="btn pri" onclick="$('billCam').click()">📷 বিলের ছবি</button>
       <button class="btn" onclick="$('billGal').click()">🖼️ গ্যালারি</button>
@@ -275,6 +280,7 @@ table.sum th:first-child,table.sum td:first-child{text-align:left}
 
 <div class="toast" id="toast"></div>
 
+<script src="version.js" onerror="window.APP_VERSION='dev'"></script>
 <script src="lib/xlsx.full.min.js"></script>
 <script>
 "use strict";
@@ -552,7 +558,9 @@ Extract:
 - total_amount: the final total bill amount in Taka (usually in the Amount column at the bottom; if a number is written twice or corrected, use the final clear value). Number only.
 - doubts: list in Bangla of anything unclear.
 Return ONLY JSON with keys: challan_no, bill_date, customer, items, rate_note, total_amount, doubts.`;
-function openBill(id){const r=RECS.find(x=>x.id===id);if(!r)return;BILL_ID=id;BILL_PHOTO=null;
+let BILL_TYPE='';
+function setBillType(t){BILL_TYPE=t;document.querySelectorAll('#billType .chip').forEach(c=>c.classList.toggle('on',c.dataset.t===t))}
+function openBill(id){const r=RECS.find(x=>x.id===id);if(!r)return;BILL_ID=id;BILL_PHOTO=null;setBillType(r.orderType||'');
   $('billFor').innerHTML=`#${r.serial} · <b>${esc(r.company)}</b> · ${esc(typ(r))} · ${r.yarnKg??'—'} কেজি · লাইন ${r.lines??'—'}`;
   $('b_amount').value=r.billAmount??'';$('b_no').value=r.billNo||'';$('b_rate').value=r.billRate||'';$('b_date').value=r.billDate||'';
   $('billPrev').style.display='none';$('billReadBtn').classList.add('hidden');$('billLoading').classList.add('hidden');$('billWarn').innerHTML='';$('billInfo').innerHTML='';
@@ -581,8 +589,9 @@ async function readBill(){if(!BILL_PHOTO)return;if(!localStorage.getItem('gkey')
   }catch(e){if(e.message!=='CANCEL')toast(e.message==='BADKEY'||e.message==='NOKEY'?'API key ঠিক নেই':/quota|429|exhaust/i.test(e.message)?'ফ্রি লিমিট শেষ, একটু পরে চেষ্টা করুন':'বিল পড়া গেল না, হাতে টাকা লিখে দিন',4000);$('billReadBtn').classList.remove('hidden')}
   finally{clearInterval(t);$('billLoading').classList.add('hidden')}}
 async function saveBill(){const r=RECS.find(x=>x.id===BILL_ID);if(!r)return;const a=num($('b_amount').value);
+  if(!BILL_TYPE){toast('আমাদের সুতা নাকি কাস্টমারের সুতা — বেছে দিন');return}
   if(a===null){toast('টাকার পরিমাণ দিন');return}
-  r.billAmount=a;r.billNo=$('b_no').value.trim();r.billRate=$('b_rate').value.trim();r.billDate=$('b_date').value.trim();
+  r.orderType=BILL_TYPE;r.billAmount=a;r.billNo=$('b_no').value.trim();r.billRate=$('b_rate').value.trim();r.billDate=$('b_date').value.trim();
   await DB.put(r);if(BILL_PHOTO){try{await DB.putPhoto(r.id+'_bill',BILL_PHOTO)}catch(e){}}
   closeSheet();renderAll();toast(`৳${tk(a)} সেভ হয়েছে`)}
 async function clearBill(){const r=RECS.find(x=>x.id===BILL_ID);if(!r)return;['billAmount','billNo','billRate','billDate'].forEach(k=>delete r[k]);await DB.put(r);closeSheet();renderAll()}
@@ -704,8 +713,9 @@ function renderReport(){const rs=repRows();const shown=rs.filter(r=>r.shown);
     ${months.length?`<div class="sec" style="font-size:17px;margin-top:18px">📅 মাসিক সেলস (Warp Section)</div><div class="help">⚙️ = শুধু ওয়ার্পিং চার্জ (কাস্টমারের সুতা)</div>${tbl('',months,'মাস')}`:''}
     ${months.map(m=>`<div class="mon"><div class="sec">${m[0]} — ${m[1]}টা বিম · ${m[2]} কেজি · ৳${tk(m[3])}</div>
       ${tbl('',groupBy(m[4],otype),'অর্ডারের ধরন')}
-      ${tbl('',groupBy(m[4],r=>typ(r)+(isJob(r)?' ⚙️':''),typeCmp),'ধরন')}
-      ${tbl('',groupBy(m[4],r=>r.marketing||'—'),'মার্কেটিং')}
+      ${own(m[4]).length?tbl('🧵 আমাদের সুতা — ধরন অনুযায়ী',groupBy(own(m[4]),typ,typeCmp),'ধরন'):''}
+      ${job(m[4]).length?`<div class="sec">⚙️ কাস্টমারের সুতা (ওয়ার্পিং চার্জ)</div><table class="sum"><tr><th>তারিখ</th><th>কোম্পানি</th><th>বিম</th><th>টাকা</th></tr>${jobRows(m[4]).map(x=>`<tr><td>${x[0]}</td><td>${esc(x[1])}</td><td>${x[2]}</td><td>${tk(x[3])}</td></tr>`).join('')}</table>`:''}
+      ${tbl('',groupBy(m[4],r=>r.marketing||'—'),'মার্কেটিং (দুই ধরন মিলিয়ে)')}
       ${noBill(m[4])?`<div class="help">বিল বাকি: ${noBill(m[4])}টা</div>`:''}</div>`).join('')}
     ${tbl('অর্ডারের ধরন অনুযায়ী (সব)',groupBy(rs,otype))}
     ${tbl('ধরন অনুযায়ী (সব)',groupBy(rs,typ,typeCmp))}
@@ -731,31 +741,38 @@ function companySheet(rs){const aoa=[DET.map(c=>c[1])];const g={};rs.forEach(r=>
     const sh=it.filter(r=>r.shown),ns=it.filter(r=>!r.shown);
     aoa.push(['','','',`${it[0].company||'—'} মোট: ${it.length}টা (দেখানো ${sh.length}, বাকি ${ns.length})`,'','','',sum(it,'yarnKg'),sum(it,'billAmount'),'','',`বাকি সুতা ${sum(ns,'yarnKg')} কেজি`]);aoa.push([])});
   const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=DET.map(([k])=>({wch:k==='company'?26:13}));return ws}
-/* Warp Section মাসিক সেলস: মাস → অর্ডারের ধরন (সুতা সহ / শুধু ওয়ার্পিং চার্জ) → ধরন (100D Black…) → লাইন ধরে → মার্কেটিং */
+/* Warp Section মাসিক সেলস:
+   মাস → আমাদের সুতা (100D/75D/50D × Black/White/Satin, লাইন ধরে) → নিচে কাস্টমারের সুতা (তারিখ, কোম্পানি, বিম, টাকা) → মার্কেটিং (দুই ধরন মিলিয়ে) */
 const own=rs=>rs.filter(r=>!isJob(r)),job=rs=>rs.filter(isJob);
-const moneyRow=(label,rs)=>[label,rs.length,sum(own(rs),'yarnKg'),sum(own(rs),'billAmount'),job(rs).length,sum(job(rs),'billAmount'),sum(rs,'billAmount')];
-const MONEY_H=['','মোট বিম','সুতা বিক্রি (কেজি)','সুতা সহ বিক্রি ৳','ওয়ার্পিং চার্জ বিম','ওয়ার্পিং চার্জ ৳','মোট সেলস ৳'];
+/* কাস্টমারের সুতা: তারিখ + কোম্পানি অনুযায়ী এক লাইন */
+function jobRows(rs){const g={};job(rs).forEach(r=>{const d=r.shownDate||r.deliveryDate;const k=d+'|'+coKey(r.company);(g[k]=g[k]||{d,co:r.company||'—',items:[]}).items.push(r)});
+  return Object.values(g).sort((a,b)=>a.d.localeCompare(b.d)||a.co.localeCompare(b.co)).map(x=>[fmtD(x.d),x.co,x.items.length,sum(x.items,'billAmount'),noBill(x.items)])}
+const moneyRow=(label,rs)=>[label,rs.length,own(rs).length,sum(own(rs),'yarnKg'),sum(own(rs),'billAmount'),job(rs).length,sum(job(rs),'billAmount'),sum(rs,'billAmount')];
+const MONEY_H=['','মোট বিম সেল','আমাদের সুতা বিম','সুতা বিক্রি (কেজি)','আমাদের সুতা ৳','কাস্টমারের সুতা বিম','ওয়ার্পিং চার্জ ৳','মোট সেলস ৳'];
 function salesSheet(shown,label){const H=['দেখানোর তারিখ','কোম্পানি','সুতা (কেজি)','বিলের টাকা','মার্কেটিং','চালান/বিল নং','ডেলিভারি তারিখ','সিরিয়াল'];
   const aoa=[['WARP SECTION — মাসিক সেলস রিপোর্ট'],[label||''],[],['মাস',...MONEY_H.slice(1),'বিল বাকি']];
   const ms=monthRows(shown);ms.forEach(m=>aoa.push([...moneyRow(m[0],m[4]),noBill(m[4])||'']));
   aoa.push([...moneyRow('সর্বমোট',shown),noBill(shown)||'']);
   ms.forEach(m=>{aoa.push([],[`========== ${m[0]} ==========`]);
-    [['🧵 সুতা সহ বিক্রি (আমাদের সুতা)',own(m[4])],['⚙️ শুধু ওয়ার্পিং চার্জ (কাস্টমারের সুতা)',job(m[4])]].forEach(([sec,list])=>{if(!list.length)return;
-      aoa.push([],[`--- ${sec} ---`]);
-      groupBy(list,typ,typeCmp).forEach(([t,n,kg,taka,items])=>{aoa.push([],[t],H);
+    const o=own(m[4]);
+    if(o.length){aoa.push([],['--- 🧵 আমাদের সুতা ---']);
+      groupBy(o,typ,typeCmp).forEach(([t,n,kg,taka,items])=>{aoa.push([],[t],H);
         [...items].sort((a,b)=>(a.shownDate||'').localeCompare(b.shownDate||'')||a.serial-b.serial)
           .forEach(r=>aoa.push([fmtD(r.shownDate),r.company||'',r.yarnKg??'',num(r.billAmount)??'বাকি',r.marketing||'',r.billNo||'',fmtD(r.deliveryDate),r.serial]));
         aoa.push([`${t} মোট`,`${n}টা বিম`,kg,taka])});
-      aoa.push([`${sec} — মোট`,`${list.length}টা বিম`,sum(list,'yarnKg'),sum(list,'billAmount')])});
-    aoa.push([],[`${m[0]} — ধরন অনুযায়ী`],['ধরন','বিম সংখ্যা','সুতা (কেজি)','বিলের টাকা']);
-    groupBy(m[4],r=>typ(r)+(isJob(r)?' (ওয়ার্পিং চার্জ)':''),typeCmp).forEach(x=>aoa.push(x.slice(0,4)));
-    aoa.push([],[`${m[0]} — মার্কেটিং অনুযায়ী সেলস`],['মার্কেটিং',...MONEY_H.slice(1)]);
+      aoa.push([],['ধরন','বিম সংখ্যা','সুতা (কেজি)','বিলের টাকা']);groupBy(o,typ,typeCmp).forEach(x=>aoa.push(x.slice(0,4)));
+      aoa.push(['আমাদের সুতা মোট',o.length,sum(o,'yarnKg'),sum(o,'billAmount')])}
+    const jr=jobRows(m[4]);
+    if(jr.length){aoa.push([],['--- ⚙️ কাস্টমারের সুতা (শুধু ওয়ার্পিং চার্জ) ---'],['তারিখ','কোম্পানি','বিম সংখ্যা','মোট টাকা']);
+      jr.forEach(x=>aoa.push([x[0],x[1],x[2],x[4]?(x[3]||'বাকি'):x[3]]));
+      aoa.push(['কাস্টমারের সুতা মোট','',job(m[4]).length,sum(job(m[4]),'billAmount')])}
+    aoa.push([],[`${m[0]} — মার্কেটিং অনুযায়ী সেলস (দুই ধরন মিলিয়ে)`],['মার্কেটিং',...MONEY_H.slice(1)]);
     groupBy(m[4],r=>r.marketing||'—').forEach(x=>aoa.push(moneyRow(x[0],x[4])));
     aoa.push(moneyRow(`${m[0]} মোট`,m[4]))});
   aoa.push([],['========== পুরো সময়ের মার্কেটিং হিসাব =========='],['মার্কেটিং',...MONEY_H.slice(1)]);
   groupBy(shown,r=>r.marketing||'—').forEach(x=>aoa.push(moneyRow(x[0],x[4])));
   aoa.push(moneyRow('সর্বমোট',shown));
-  const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=[{wch:22},{wch:24},{wch:14},{wch:15},{wch:14},{wch:15},{wch:15},{wch:9}];return ws}
+  const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=[{wch:22},{wch:24},{wch:14},{wch:15},{wch:15},{wch:16},{wch:15},{wch:14},{wch:9}];return ws}
 const rangeLabel=()=>`${$('rFrom').value?fmtD($('rFrom').value):'শুরু'} থেকে ${$('rTo').value?fmtD($('rTo').value):'আজ'}${$('rMk').value?' · '+$('rMk').value:''}${$('rType').value?' · '+($('rType').value==='job'?'শুধু ওয়ার্পিং চার্জ':'সুতা সহ'):''}${$('rCo').value.trim()?' · '+$('rCo').value.trim():''}`;
 async function exportSales(){const mk=$('rMk').value,co=$('rCo').value.trim(),f=$('rFrom').value,t=$('rTo').value;
   const shown=RECS.filter(r=>r.shown&&(!mk||r.marketing===mk)&&typeOk(r)&&(!co||coKey(r.company).includes(coKey(co)))&&(!f||dKey(r)>=f)&&(!t||dKey(r)<=t));
@@ -792,7 +809,7 @@ async function saveFile(name,data,mime,isB64){
 
 /* ================== সেটিংস ও ব্যাকআপ ================== */
 async function openSettings(){$('sKey').value=localStorage.getItem('gkey')||'';$('sModel').value=localStorage.getItem('gmodel')||'';$('keyMsg').textContent='';
-  $('nextSn').textContent=(await DB.getMeta('nextSerial'))||1;$('setSheet').classList.add('on')}
+  $('nextSn').textContent=(await DB.getMeta('nextSerial'))||1;$('appVer').textContent=window.APP_VERSION||'dev';$('setSheet').classList.add('on')}
 function saveSettings(){localStorage.setItem('gkey',$('sKey').value.trim());localStorage.setItem('gmodel',$('sModel').value);toast('সেভ হয়েছে');closeSheet()}
 async function testKey(){localStorage.setItem('gkey',$('sKey').value.trim());localStorage.setItem('gmodel',$('sModel').value);$('keyMsg').textContent='টেস্ট হচ্ছে…';
   try{const {model}=await callGemini([{text:'Reply with the single word OK'}],{json:false});$('keyMsg').innerHTML='✅ key কাজ করছে (মডেল: '+esc(model)+')'}

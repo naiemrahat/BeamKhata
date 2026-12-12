@@ -28,6 +28,7 @@ jobs:
         run: |
           npx cap add android
           node scripts/patch-android.js
+          node scripts/set-version.js
           npx cap sync android
 
       - name: Use fixed signing key (so updates install over the old app without losing data)
