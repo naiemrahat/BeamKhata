@@ -157,7 +157,7 @@ table.sum th:first-child,table.sum td:first-child{text-align:left}
       <button class="btn sm" style="margin-top:10px" onclick="manualEntry()">✍️ স্ক্যান ছাড়া হাতে লিখব</button>
     </div>
 
-    <div id="stepLoading" class="hidden loading"><div class="spin"></div><div id="loadTxt">ওয়ার্কশিট পড়া হচ্ছে…</div></div>
+    <div id="stepLoading" class="hidden loading"><div class="spin"></div><div id="loadTxt">ওয়ার্কশিট পড়া হচ্ছে…</div><button class="btn" style="margin-top:18px" onclick="cancelScan()">বাতিল</button></div>
 
     <div id="stepReview" class="hidden">
       <h2 id="revTitle">মিলিয়ে দেখুন, তারপর সেভ করুন</h2>
@@ -397,7 +397,7 @@ function closeSheet(){if(REC)stopRec(true);document.querySelectorAll('.sheet').f
 function pickPhoto(cam){$(cam?'camIn':'galIn').click()}
 function gotPhoto(inp){const f=inp.files&&inp.files[0];inp.value='';if(!f)return;
   const img=new Image();const url=URL.createObjectURL(f);
-  img.onload=()=>{const max=1800;let w=img.width,h=img.height;const s=Math.min(1,max/Math.max(w,h));w=Math.round(w*s);h=Math.round(h*s);
+  img.onload=()=>{const max=1500;let w=img.width,h=img.height;const s=Math.min(1,max/Math.max(w,h));w=Math.round(w*s);h=Math.round(h*s);
     const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(img,0,0,w,h);
     PHOTO=c.toDataURL('image/jpeg',0.85);URL.revokeObjectURL(url);$('prev').src=PHOTO;$('prev').style.display='block';$('readBtn').disabled=false};
   img.onerror=()=>toast('ছবিটা খোলা গেল না');img.src=url}
@@ -452,45 +452,61 @@ doubts: list (in Bangla) any value you are not sure about, e.g. hard-to-read dig
 
 Return ONLY JSON with keys: company, production_date, yarn_type_raw, denier_number, color, lines_formula, lines, beam_cm, total_kg, beam_kg, yarn_kg, delivered, shown, marketing, instruction_text, doubts.`;
 
-async function callGemini(parts,{json=true}={}){
+let SCAN_ABORT=null, LOAD_T0=0, LOAD_TM=null;
+function loadMsg(m){$('loadTxt').innerHTML=esc(m)+'<br><span class="help">'+Math.round((Date.now()-LOAD_T0)/1000)+' সেকেন্ড</span>'}
+async function callGemini(parts,{json=true,onModel=null,timeoutMs=45000}={}){
   const key=(localStorage.getItem('gkey')||'').trim();if(!key)throw new Error('NOKEY');
   const pref=localStorage.getItem('gmodel')||'';const last=localStorage.getItem('gmodelOk')||'';
   const order=pref?[pref]:[...new Set([last,...FREE_MODELS].filter(Boolean))];
   let lastErr='';
   for(const m of order){
-    try{
-      const body={contents:[{role:'user',parts}],generationConfig:{temperature:0}};
-      if(json)body.generationConfig.responseMimeType='application/json';
-      const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)});
-      const j=await r.json().catch(()=>({}));
-      if(!r.ok){lastErr=(j.error&&j.error.message)||('HTTP '+r.status);
-        if(r.status===400&&/API key/i.test(lastErr))throw new Error('BADKEY');
-        if(r.status===403)throw new Error('BADKEY');
-        continue}
-      const txt=(j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts||[]).map(p=>p.text||'').join('');
-      if(!txt){lastErr='খালি উত্তর';continue}
-      localStorage.setItem('gmodelOk',m);return {text:txt,model:m};
-    }catch(e){if(e.message==='BADKEY')throw e;lastErr=e.message;if(!navigator.onLine)throw new Error('OFFLINE')}
+    let think=/^gemini-3/.test(m);  // কম "চিন্তা" = দ্রুত উত্তর
+    for(let attempt=0;attempt<2;attempt++){
+      if(SCAN_ABORT&&SCAN_ABORT.cancelled)throw new Error('CANCEL');
+      onModel&&onModel(m);
+      const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),timeoutMs);
+      if(SCAN_ABORT)SCAN_ABORT.ac=ac;
+      try{
+        const body={contents:[{role:'user',parts}],generationConfig:{temperature:0}};
+        if(json)body.generationConfig.responseMimeType='application/json';
+        if(think)body.generationConfig.thinkingConfig={thinkingLevel:'low'};
+        const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)});
+        const j=await r.json().catch(()=>({}));clearTimeout(tm);
+        if(!r.ok){lastErr=(j.error&&j.error.message)||('HTTP '+r.status);
+          if(r.status===400&&/API key/i.test(lastErr))throw new Error('BADKEY');
+          if(r.status===401||r.status===403)throw new Error('BADKEY');
+          if(r.status===400&&think&&/think/i.test(lastErr)){think=false;continue}
+          break}
+        const txt=(j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('');
+        if(!txt){lastErr='খালি উত্তর';break}
+        localStorage.setItem('gmodelOk',m);return {text:txt,model:m};
+      }catch(e){clearTimeout(tm);
+        if(e.message==='BADKEY')throw e;
+        if(SCAN_ABORT&&SCAN_ABORT.cancelled)throw new Error('CANCEL');
+        lastErr=e.name==='AbortError'?'সময় শেষ ('+m+')':e.message;
+        if(!navigator.onLine)throw new Error('OFFLINE');break}
+    }
   }
   throw new Error(lastErr||'unknown');
 }
 
+function cancelScan(){if(SCAN_ABORT){SCAN_ABORT.cancelled=true;SCAN_ABORT.ac&&SCAN_ABORT.ac.abort()}}
 async function runScan(){
   if(!PHOTO){toast('আগে ছবি দিন');return}
   if(REC)stopRec(false);
   if(!localStorage.getItem('gkey')){openSettings();toast('আগে API key বসান');return}
-  showStep('stepLoading');$('loadTxt').textContent='ওয়ার্কশিট পড়া হচ্ছে…';
+  showStep('stepLoading');SCAN_ABORT={cancelled:false};LOAD_T0=Date.now();let curM='';loadMsg('ওয়ার্কশিট পড়া হচ্ছে…');clearInterval(LOAD_TM);LOAD_TM=setInterval(()=>loadMsg('ওয়ার্কশিট পড়া হচ্ছে… ('+curM+')'),1000);
   const known=[...new Set(RECS.map(r=>r.company).filter(Boolean))];
   const parts=[{text:PROMPT+(known.length?'\n\nKnown customer companies (if the sheet matches one of these, return that exact spelling): '+known.join(', '):'')},{inline_data:{mime_type:'image/jpeg',data:PHOTO.split(',')[1]}}];
   if(AUDIO)parts.push({inline_data:{mime_type:'audio/wav',data:AUDIO}});
   const typed=$('instr').value.trim();
   parts.push({text:'Owner instruction (typed): '+(typed||'(none)')+(AUDIO?' — also see the attached audio.':'')});
   try{
-    const {text}=await callGemini(parts);
+    const {text}=await callGemini(parts,{onModel:m=>{curM=m}});clearInterval(LOAD_TM);
     let d;try{d=JSON.parse(text.replace(/^```(json)?|```$/g,'').trim())}catch(e){throw new Error('উত্তর বোঝা গেল না')}
     LAST_AI=d;fillReview(d);
   }catch(e){
-    showStep('stepCapture');
+    clearInterval(LOAD_TM);showStep('stepCapture');if(e.message==='CANCEL'){toast('বাতিল করা হয়েছে');return}
     const m=e.message;
     if(m==='NOKEY'||m==='BADKEY'){openSettings();toast('API key ঠিক নেই। সেটিংসে নতুন key বসান।',4000)}
     else if(m==='OFFLINE'||/Failed to fetch|NetworkError/i.test(m))toast('ইন্টারনেট নেই। নেট চালু করে আবার চেষ্টা করুন।',4000);
