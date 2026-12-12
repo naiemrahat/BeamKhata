@@ -67,6 +67,13 @@ table.sum th:first-child,table.sum td:first-child{text-align:left}
 .help{font-size:13.5px;color:var(--mut);line-height:1.55}
 .sec{font-weight:700;margin:14px 0 4px;font-size:15px}
 .hidden{display:none!important}
+.grp-h{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;cursor:pointer}
+.arrow{color:var(--mut);font-size:14px;padding:4px}
+.grp-b{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+.card.beam{background:#f7f9fb;box-shadow:none;border:1px solid var(--line)}
+.selbox input{width:20px;height:20px;vertical-align:middle;margin:0 6px 0 0}
+.selbox{display:inline}
+.monthly td:first-child{white-space:nowrap}
 </style>
 </head>
 <body>
@@ -110,7 +117,9 @@ table.sum th:first-child,table.sum td:first-child{text-align:left}
       <div class="help" style="margin-top:6px">দেখানো এন্ট্রি দেখানোর তারিখ ধরে গোনা হয়, আর না দেখানো এন্ট্রি ডেলিভারির তারিখ ধরে।</div>
     </div>
     <div class="card" id="repOut"></div>
-    <button class="btn pri full" onclick="exportExcel()">📊 Excel ফাইল বের করুন</button>
+    <button class="btn pri full" onclick="exportExcel()">📊 পুরো রিপোর্ট Excel</button>
+    <button class="btn ok full" style="margin-top:10px" onclick="exportSales()">📅 মাসিক সেলস Excel (শুধু দেখানো)</button>
+    <button class="btn full" style="margin-top:10px" onclick="$('rFrom').value='';$('rTo').value='';$('rCo').value='';$('rMk').value='';$('rList').value='all';renderReport()">সব ফিল্টার মুছুন (সব সময়ের হিসাব)</button>
   </div>
 </main>
 
@@ -157,12 +166,12 @@ table.sum th:first-child,table.sum td:first-child{text-align:left}
         <div><label class="f">ডেলিভারি তারিখ</label><input type="date" id="e_deliveryDate"></div>
         <div><label class="f">বানানোর তারিখ (শিটের)</label><input id="e_productionDate" placeholder="10-12-26"></div>
       </div>
-      <label class="f">কোম্পানির নাম</label><input id="e_company">
+      <label class="f">কোম্পানির নাম</label><input id="e_company" list="coList"><datalist id="coList"></datalist>
       <div class="row3">
         <div><label class="f">ডিনিয়ার</label>
           <select id="e_denier"><option>100D</option><option>75D</option><option>50D</option></select></div>
-        <div><label class="f">রং</label>
-          <select id="e_color"><option>Black</option><option>White</option><option value="">—</option></select></div>
+        <div><label class="f">ধরন</label>
+          <select id="e_color"><option>Black</option><option>White</option><option>Satin</option><option value="">—</option></select></div>
         <div><label class="f">বিম (cm)</label><input id="e_beamCm" inputmode="decimal"></div>
       </div>
       <div class="row3">
@@ -277,7 +286,7 @@ async function init(){
 }
 
 function setTab(t){TAB=t;document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
-  $('listView').classList.toggle('hidden',t==='rep');$('repView').classList.toggle('hidden',t!=='rep');renderAll()}
+  $('listView').classList.toggle('hidden',t==='rep');$('fab').classList.toggle('hidden',t==='rep');$('repView').classList.toggle('hidden',t!=='rep');renderAll()}
 function renderAll(){
   $('cNo').textContent='('+RECS.filter(r=>!r.shown).length+')';
   $('cYes').textContent='('+RECS.filter(r=>r.shown).length+')';
@@ -285,17 +294,16 @@ function renderAll(){
 }
 
 /* ================== লিস্ট ================== */
-function renderList(){
-  const q=$('q').value.trim().toLowerCase(),mk=$('fMk').value;
-  let rs=RECS.filter(r=>(TAB==='yes')===!!r.shown);
-  if(q)rs=rs.filter(r=>(r.company||'').toLowerCase().includes(q));
-  if(mk)rs=rs.filter(r=>r.marketing===mk);
-  rs.sort(TAB==='yes'?(a,b)=>(dKey(b)).localeCompare(dKey(a))||b.serial-a.serial:(a,b)=>b.serial-a.serial);
-  if(!rs.length){$('list').innerHTML='<div class="empty">'+(TAB==='yes'?'এখনো কোনো "দেখানো হয়েছে" এন্ট্রি নেই':'এখনো কোনো "দেখানো হয়নি" এন্ট্রি নেই')+'<br><br>নিচের 📷 স্ক্যান চাপুন</div>';return}
-  $('list').innerHTML=rs.map(r=>`
-  <div class="card">
-    <div class="rec-top"><div><div class="rec-co">${esc(r.company)||'—'}</div><div class="sn">#${r.serial}${r.shown?' · <b>দেখানো '+fmtD(r.shownDate||r.deliveryDate)+'</b>':''} · ডেলিভারি ${fmtD(r.deliveryDate)}${r.productionDate?' · বানানো '+esc(r.productionDate):''}</div></div>
-      <div class="bd">${esc(r.denier)} ${esc(r.color||'')}</div></div>
+const coKey=c=>String(c||'').trim().toLowerCase().replace(/\s+/g,' ');
+const typ=r=>(r.denier||'')+(r.color?' '+r.color:'');
+let OPEN=new Set(), SEL=new Set();
+function beamCard(r){return `
+  <div class="card beam">
+    <div class="rec-top"><div>
+      ${!r.shown?`<label class="selbox"><input type="checkbox" ${SEL.has(r.id)?'checked':''} onchange="toggleSel('${r.id}',this.checked)"> </label>`:''}
+      <b>${r.shown?'দেখানো '+fmtD(r.shownDate||r.deliveryDate):'ডেলিভারি '+fmtD(r.deliveryDate)}</b>
+      <div class="sn">#${r.serial}${r.shown?' · ডেলিভারি '+fmtD(r.deliveryDate):''}${r.productionDate?' · বানানো '+esc(r.productionDate):''}</div></div>
+      <div class="bd">${esc(typ(r))}</div></div>
     <div class="grid">
       <div><span>বিম</span><b>${r.beamCm??'—'} cm</b></div>
       <div><span>সুতা</span><b>${r.yarnKg??'—'} কেজি</b></div>
@@ -315,8 +323,42 @@ function renderList(){
       <button class="btn sm" onclick="editRec('${r.id}')">✏️</button>
       <button class="btn sm bad" onclick="delRec('${r.id}')">🗑</button>
     </div>
-  </div>`).join('');
+  </div>`}
+function renderList(){
+  const q=$('q').value.trim().toLowerCase(),mk=$('fMk').value;
+  let rs=RECS.filter(r=>(TAB==='yes')===!!r.shown);
+  if(q)rs=rs.filter(r=>(r.company||'').toLowerCase().includes(q));
+  if(mk)rs=rs.filter(r=>r.marketing===mk);
+  if(!rs.length){$('list').innerHTML='<div class="empty">'+(TAB==='yes'?'এখনো কোনো "দেখানো হয়েছে" এন্ট্রি নেই':'এখনো কোনো "দেখানো হয়নি" এন্ট্রি নেই')+'<br><br>নিচের 📷 স্ক্যান চাপুন</div>';return}
+  const g={};rs.forEach(r=>{const k=coKey(r.company)||'—';(g[k]=g[k]||{name:r.company||'—',items:[]}).items.push(r)});
+  const groups=Object.entries(g).map(([k,v])=>{v.key=k;v.items.sort((a,b)=>dKey(b).localeCompare(dKey(a))||b.serial-a.serial);v.last=dKey(v.items[0]);return v})
+    .sort((a,b)=>b.last.localeCompare(a.last));
+  $('list').innerHTML=groups.map(G=>{const open=OPEN.has(G.key)||!!q;
+    const types={};G.items.forEach(r=>{const t=typ(r);types[t]=(types[t]||0)+1});
+    const selN=G.items.filter(r=>SEL.has(r.id)).length;
+    return `<div class="card grp">
+      <div class="grp-h" onclick="toggleGrp('${esc(G.key)}')">
+        <div><div class="rec-co">${esc(G.name)}</div>
+          <div class="sn">${G.items.length}টা বিম · সুতা ${sum(G.items,'yarnKg')} কেজি</div>
+          <div class="badges">${Object.entries(types).map(([t,n])=>`<span class="bd">${esc(t)} ×${n}</span>`).join('')}</div></div>
+        <div class="arrow">${open?'▲':'▼'}</div></div>
+      ${open?`<div class="grp-b">
+        <div class="acts" style="flex-wrap:wrap">
+          ${TAB==='no'?`<button class="btn sm" onclick="selAll('${esc(G.key)}')">${selN===G.items.length?'সব বাদ':'সব বেছে নিন'}</button>
+            <button class="btn sm ok" ${selN?'':'disabled'} onclick="bulkShown('${esc(G.key)}')">✔ বেছে নেওয়া ${selN}টা দেখানো হয়েছে</button>`:''}
+          <button class="btn sm pri" onclick="companyReport('${esc(G.key)}')">📄 এই কোম্পানির পুরো হিসাব</button>
+        </div>
+        ${G.items.map(beamCard).join('')}</div>`:''}
+    </div>`}).join('');
 }
+function toggleGrp(k){OPEN.has(k)?OPEN.delete(k):OPEN.add(k);renderList()}
+function toggleSel(id,v){v?SEL.add(id):SEL.delete(id);renderList()}
+function selAll(k){const it=RECS.filter(r=>!r.shown&&coKey(r.company)===k);const all=it.every(r=>SEL.has(r.id));it.forEach(r=>all?SEL.delete(r.id):SEL.add(r.id));renderList()}
+async function bulkShown(k){const it=RECS.filter(r=>!r.shown&&coKey(r.company)===k&&SEL.has(r.id));if(!it.length)return;
+  if(!await confirmBox('দেখানো হয়েছে?',`${esc(it[0].company)} — ${it.length}টা বিম "দেখানো হয়েছে" লিস্টে যাবে।<label class="f">কোন তারিখে দেখানো হলো</label><input type="date" id="cfDate" value="${today()}">`))return;
+  const sd=$('cfDate').value||today();for(const r of it){r.shown=true;r.shownDate=sd;SEL.delete(r.id);await DB.put(r)}
+  toast(`${it.length}টা বিম দেখানো হয়েছে লিস্টে গেল`);renderAll()}
+function companyReport(k){const r=RECS.find(x=>coKey(x.company)===k);$('rCo').value=r?r.company:'';$('rFrom').value='';$('rTo').value='';$('rList').value='all';$('rMk').value='';setTab('rep');window.scrollTo(0,0)}
 
 async function markShown(id,v){const r=RECS.find(x=>x.id===id);if(!r)return;
   let sd='';
@@ -393,7 +435,7 @@ Extract:
 - production_date: the handwritten Date on the form, exactly as written (e.g. "10-12-26").
 - yarn_type_raw: text in the Yarn Type cell (e.g. "90D Black").
 - denier_number: the number part of the yarn type (e.g. 90).
-- color: "Black" or "White" (from yarn type). Empty string if not written.
+- color: the yarn kind: "Black", "White" or "Satin" (Satin may be written as Satin/SATIN/SAT/সাটিন). Empty string if not written.
 - lines_formula: the formula in the Details cell, e.g. "444x21-12=9312".
 - lines: the number after "=" in that formula (e.g. 9312). If there is no "=", compute it.
 - beam_cm: the number in the Size column (beam width in cm, e.g. 170).
@@ -438,7 +480,8 @@ async function runScan(){
   if(REC)stopRec(false);
   if(!localStorage.getItem('gkey')){openSettings();toast('আগে API key বসান');return}
   showStep('stepLoading');$('loadTxt').textContent='ওয়ার্কশিট পড়া হচ্ছে…';
-  const parts=[{text:PROMPT},{inline_data:{mime_type:'image/jpeg',data:PHOTO.split(',')[1]}}];
+  const known=[...new Set(RECS.map(r=>r.company).filter(Boolean))];
+  const parts=[{text:PROMPT+(known.length?'\n\nKnown customer companies (if the sheet matches one of these, return that exact spelling): '+known.join(', '):'')},{inline_data:{mime_type:'image/jpeg',data:PHOTO.split(',')[1]}}];
   if(AUDIO)parts.push({inline_data:{mime_type:'audio/wav',data:AUDIO}});
   const typed=$('instr').value.trim();
   parts.push({text:'Owner instruction (typed): '+(typed||'(none)')+(AUDIO?' — also see the attached audio.':'')});
@@ -464,7 +507,7 @@ function fillReview(d){
   ST=st;
   const den=normDenier(d.denier_number??d.yarn_type_raw);
   setForm({deliveryDate:today(),productionDate:d.production_date||'',company:d.company||'',denier:den||'100D',
-    color:/white|হোয়াইট|সাদা/i.test(d.color||d.yarn_type_raw||'')?'White':(/black|ব্ল্যাক|কালো/i.test(d.color||d.yarn_type_raw||'')?'Black':''),
+    color:(c=>/sat|সাটিন/i.test(c)?'Satin':/white|হোয়াইট|সাদা/i.test(c)?'White':/black|ব্ল্যাক|কালো/i.test(c)?'Black':'')(String(d.color||'')+' '+String(d.yarn_type_raw||'')),
     beamCm:num(d.beam_cm),totalKg:num(d.total_kg),beamKg:num(d.beam_kg),yarnKg:num(d.yarn_kg),lines:num(d.lines),note:''});
   const info=[];if(d.yarn_type_raw)info.push('শিটে লেখা: '+d.yarn_type_raw+(den?' → '+den:''));if(d.lines_formula)info.push('লাইনের হিসাব: '+d.lines_formula);
   if(d.instruction_text)info.push('আপনি বলেছেন: "'+d.instruction_text+'"');
@@ -472,7 +515,7 @@ function fillReview(d){
   $('revTitle').textContent='মিলিয়ে দেখুন, তারপর সেভ করুন';
   drawChips();showStep('stepReview');checkWarn(d);
 }
-function setForm(v){['deliveryDate','productionDate','company','denier','color','beamCm','totalKg','beamKg','yarnKg','lines','note','shownDate'].forEach(k=>{$('e_'+k).value=v[k]??''})}
+function setForm(v){$('coList').innerHTML=[...new Set(RECS.map(r=>r.company).filter(Boolean))].map(c=>`<option value="${esc(c)}">`).join('');['deliveryDate','productionDate','company','denier','color','beamCm','totalKg','beamKg','yarnKg','lines','note','shownDate'].forEach(k=>{$('e_'+k).value=v[k]??''})}
 function calcW(changed){const t=num($('e_totalKg').value),b=num($('e_beamKg').value),y=num($('e_yarnKg').value);
   if(changed!=='yarn'&&t!==null&&b!==null)$('e_yarnKg').value=+(t-b).toFixed(2);
   checkWarn(LAST_AI||{})}
@@ -516,10 +559,16 @@ function editRec(id){const r=RECS.find(x=>x.id===id);EDIT_ID=id;LAST_AI=null;ST=
 /* দেখানো এন্ট্রি দেখানোর তারিখে গোনা হয়, না দেখানোগুলো ডেলিভারির তারিখে */
 const dKey=r=>r.shown?(r.shownDate||r.deliveryDate):r.deliveryDate;
 function repRows(){const f=$('rFrom').value,t=$('rTo').value,l=$('rList').value,mk=$('rMk').value,co=$('rCo').value.trim().toLowerCase();
-  return RECS.filter(r=>(!f||dKey(r)>=f)&&(!t||dKey(r)<=t)&&(l==='all'||(l==='yes')===!!r.shown)&&(!mk||r.marketing===mk)&&(!co||(r.company||'').toLowerCase().includes(co)))
+  return RECS.filter(r=>(!f||dKey(r)>=f)&&(!t||dKey(r)<=t)&&(l==='all'||(l==='yes')===!!r.shown)&&(!mk||r.marketing===mk)&&(!co||coKey(r.company).includes(coKey(co))))
     .sort((a,b)=>a.serial-b.serial)}
 const sum=(rs,k)=>+rs.reduce((a,r)=>a+(num(r[k])||0),0).toFixed(2);
 function groupSum(rs,key){const g={};rs.forEach(r=>{const k=r[key]||'—';(g[k]=g[k]||[]).push(r)});return Object.entries(g).map(([k,v])=>[k,v.length,sum(v,'yarnKg'),sum(v,'beamKg')])}
+function groupBy(rs,fn){const g={};rs.forEach(r=>{const k=fn(r)||'—';(g[k]=g[k]||[]).push(r)});return Object.entries(g).sort((a,b)=>a[0].localeCompare(b[0])).map(([k,v])=>[k,v.length,sum(v,'yarnKg'),sum(v,'beamKg')])}
+const MONTHS=['জানুয়ারি','ফেব্রুয়ারি','মার্চ','এপ্রিল','মে','জুন','জুলাই','আগস্ট','সেপ্টেম্বর','অক্টোবর','নভেম্বর','ডিসেম্বর'];
+const mName=ym=>{const [y,m]=ym.split('-');return MONTHS[+m-1]+' '+y};
+/* সেলস = দেখানো এন্ট্রি, দেখানোর তারিখের মাস ধরে */
+function monthRows(shown){const g={};shown.forEach(r=>{const k=(r.shownDate||r.deliveryDate).slice(0,7);(g[k]=g[k]||[]).push(r)});
+  return Object.keys(g).sort().map(k=>[mName(k),g[k].length,sum(g[k],'yarnKg'),sum(g[k],'beamKg'),g[k],k])}
 function renderReport(){const rs=repRows();
   const tbl=(title,rows)=>`<div class="sec">${title}</div><table class="sum"><tr><th></th><th>বিম</th><th>সুতা কেজি</th><th>বিম কেজি</th></tr>${rows.map(x=>`<tr><td>${esc(x[0])}</td><td>${x[1]}</td><td>${x[2]}</td><td>${x[3]}</td></tr>`).join('')}</table>`;
   $('repOut').innerHTML=rs.length?`
@@ -527,12 +576,14 @@ function renderReport(){const rs=repRows();
     <div><span class="help">মোট সুতা</span><div style="font-size:22px;font-weight:700">${sum(rs,'yarnKg')}</div></div>
     <div><span class="help">মোট বিম ওজন</span><div style="font-size:22px;font-weight:700">${sum(rs,'beamKg')}</div></div></div>
     ${tbl('লিস্ট অনুযায়ী',[['দেখানো হয়নি',...(()=>{const a=rs.filter(r=>!r.shown);return[a.length,sum(a,'yarnKg'),sum(a,'beamKg')]})()],['দেখানো হয়েছে',...(()=>{const a=rs.filter(r=>r.shown);return[a.length,sum(a,'yarnKg'),sum(a,'beamKg')]})()]])}
-    ${tbl('ডিনিয়ার অনুযায়ী',groupSum(rs,'denier'))}
+    ${tbl('📅 মাসিক সেলস (শুধু দেখানো)',monthRows(rs.filter(r=>r.shown)).map(m=>[m[0],m[1],m[2],m[3]]))}
+    ${tbl('ধরন অনুযায়ী',groupBy(rs,typ))}
     ${tbl('মার্কেটিং অনুযায়ী',groupSum(rs,'marketing'))}
-    ${tbl('কোম্পানি অনুযায়ী',groupSum(rs,'company'))}`
+    ${tbl('কোম্পানি অনুযায়ী',groupBy(rs,r=>r.company||'—'))}
+    ${$('rCo').value.trim()?`<div class="sec">${esc($('rCo').value)} — তারিখ অনুযায়ী পুরো হিসাব</div><table class="sum"><tr><th>তারিখ</th><th>ধরন</th><th>সুতা</th><th>অবস্থা</th></tr>${[...rs].sort((a,b)=>a.deliveryDate.localeCompare(b.deliveryDate)||a.serial-b.serial).map(r=>`<tr><td>${fmtD(r.deliveryDate)}</td><td>${esc(typ(r))}</td><td>${r.yarnKg??''}</td><td>${r.shown?'দেখানো '+fmtD(r.shownDate):'দেখানো হয়নি'}</td></tr>`).join('')}</table>`:''}`
     :'<div class="empty">এই ফিল্টারে কোনো এন্ট্রি নেই</div>'}
 
-const COLS=[['serial','সিরিয়াল'],['deliveryDate','ডেলিভারি তারিখ'],['productionDate','বানানোর তারিখ'],['company','কোম্পানি'],['denier','ডিনিয়ার'],['color','রং'],
+const COLS=[['serial','সিরিয়াল'],['deliveryDate','ডেলিভারি তারিখ'],['productionDate','বানানোর তারিখ'],['company','কোম্পানি'],['denier','ডিনিয়ার'],['color','ধরন'],
   ['beamCm','বিম (cm)'],['totalKg','টোটাল ওজন (কেজি)'],['beamKg','বিমের ওজন (কেজি)'],['yarnKg','সুতার ওজন (কেজি)'],['lines','লাইন'],['marketing','মার্কেটিং'],
   ['delivered','ডেলিভারি'],['shown','স্ট্যাটাস'],['shownDate','দেখানোর তারিখ'],['note','নোট']];
 function toRow(r){return COLS.map(([k])=>k==='delivered'?(r.delivered?'ডেলিভারি ডান':'হয়নি'):k==='shown'?(r.shown?'দেখানো হয়েছে':'দেখানো হয়নি'):
@@ -542,17 +593,40 @@ function makeSheet(rs,shownSheet){const cols=shownSheet?[COLS[0],COLS[14],...COL
   const aoa=[cols.map(c=>c[1]),...rs.map(rowOf)];
   if(rs.length){const t=cols.map(c=>({totalKg:sum(rs,'totalKg'),beamKg:sum(rs,'beamKg'),yarnKg:sum(rs,'yarnKg'),company:'মোট'}[c[0]]??''));aoa.push(t)}
   const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=cols.map(([k,h])=>({wch:Math.max(h.length+2,k==='company'?22:10)}));return ws}
+const DET=[['deliveryDate','ডেলিভারি তারিখ'],['shownDate','দেখানোর তারিখ'],['serial','সিরিয়াল'],['company','কোম্পানি'],['denier','ডিনিয়ার'],['color','ধরন'],['beamCm','বিম (cm)'],['beamKg','বিমের ওজন (কেজি)'],['yarnKg','সুতার ওজন (কেজি)'],['lines','লাইন'],['marketing','মার্কেটিং'],['shown','স্ট্যাটাস']];
+const detRow=r=>DET.map(([k])=>k==='shown'?(r.shown?'দেখানো হয়েছে':'দেখানো হয়নি'):(k==='deliveryDate'||k==='shownDate')?fmtD(r[k]):(r[k]??''));
+function companySheet(rs){const aoa=[DET.map(c=>c[1])];const g={};rs.forEach(r=>{const k=coKey(r.company)||'—';(g[k]=g[k]||[]).push(r)});
+  Object.values(g).sort((a,b)=>String(a[0].company).localeCompare(String(b[0].company))).forEach(it=>{
+    it.sort((a,b)=>a.deliveryDate.localeCompare(b.deliveryDate)||a.serial-b.serial);it.forEach(r=>aoa.push(detRow(r)));
+    const sh=it.filter(r=>r.shown),ns=it.filter(r=>!r.shown);
+    aoa.push(['','','',`${it[0].company||'—'} মোট: ${it.length}টা (দেখানো ${sh.length}, বাকি ${ns.length})`,'','','',sum(it,'beamKg'),sum(it,'yarnKg'),'','',`বাকি সুতা ${sum(ns,'yarnKg')} কেজি`]);aoa.push([])});
+  const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=DET.map(([k])=>({wch:k==='company'?26:13}));return ws}
+function salesSheet(shown){const aoa=[['মাস','বিম সংখ্যা','সুতা (কেজি)','বিম ওজন (কেজি)']];const ms=monthRows(shown);
+  ms.forEach(m=>aoa.push([m[0],m[1],m[2],m[3]]));aoa.push(['মোট',shown.length,sum(shown,'yarnKg'),sum(shown,'beamKg')]);
+  ms.forEach(m=>{aoa.push([]);aoa.push([m[0]+' — বিস্তারিত']);aoa.push(['ধরন','বিম সংখ্যা','সুতা (কেজি)','বিম ওজন (কেজি)']);groupBy(m[4],typ).forEach(x=>aoa.push(x));
+    aoa.push(['কোম্পানি','বিম সংখ্যা','সুতা (কেজি)','বিম ওজন (কেজি)']);groupBy(m[4],r=>r.company||'—').forEach(x=>aoa.push(x));
+    aoa.push(['মার্কেটিং','বিম সংখ্যা','সুতা (কেজি)','বিম ওজন (কেজি)']);groupBy(m[4],r=>r.marketing||'—').forEach(x=>aoa.push(x));
+    aoa.push(DET.map(c=>c[1]));[...m[4]].sort((a,b)=>(a.shownDate||'').localeCompare(b.shownDate||'')||a.serial-b.serial).forEach(r=>aoa.push(detRow(r)))});
+  const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=DET.map(([k],i)=>({wch:i===0?22:k==='company'?24:13}));return ws}
+async function exportSales(){const mk=$('rMk').value,co=$('rCo').value.trim(),f=$('rFrom').value,t=$('rTo').value;
+  const shown=RECS.filter(r=>r.shown&&(!mk||r.marketing===mk)&&(!co||coKey(r.company).includes(coKey(co)))&&(!f||dKey(r)>=f)&&(!t||dKey(r)<=t));
+  if(!shown.length){toast('এই সময়ে কোনো দেখানো (সেলস) এন্ট্রি নেই');return}
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,salesSheet(shown),'মাসিক সেলস');
+  await saveFile(`Monthly-Sales-${f||'all'}-to-${t||'all'}.xlsx`,XLSX.write(wb,{bookType:'xlsx',type:'base64'}),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',true)}
 async function exportExcel(){const rs=repRows();if(!rs.length){toast('এক্সপোর্ট করার মতো এন্ট্রি নেই');return}
   const wb=XLSX.utils.book_new();const l=$('rList').value;
   if(l!=='yes')XLSX.utils.book_append_sheet(wb,makeSheet(rs.filter(r=>!r.shown),false),'দেখানো হয়নি');
   if(l!=='no')XLSX.utils.book_append_sheet(wb,makeSheet(rs.filter(r=>r.shown).sort((a,b)=>dKey(a).localeCompare(dKey(b))||a.serial-b.serial),true),'দেখানো হয়েছে');
+  XLSX.utils.book_append_sheet(wb,companySheet(rs),'কোম্পানি অনুযায়ী');
+  if(rs.some(r=>r.shown))XLSX.utils.book_append_sheet(wb,salesSheet(rs.filter(r=>r.shown)),'মাসিক সেলস');
   const s=[['ফিল্টার',`${fmtD($('rFrom').value)} থেকে ${fmtD($('rTo').value)}`,$('rMk').value||'সব মার্কেটিং'],[],['ভাগ','বিম সংখ্যা','সুতা (কেজি)','বিম ওজন (কেজি)']];
   [['দেখানো হয়নি',rs.filter(r=>!r.shown)],['দেখানো হয়েছে',rs.filter(r=>r.shown)]].forEach(([n,a])=>s.push([n,a.length,sum(a,'yarnKg'),sum(a,'beamKg')]));
-  s.push([]);s.push(['ডিনিয়ার','বিম সংখ্যা','সুতা (কেজি)','বিম ওজন (কেজি)']);groupSum(rs,'denier').forEach(x=>s.push(x));
+  s.push([]);s.push(['ধরন','বিম সংখ্যা','সুতা (কেজি)','বিম ওজন (কেজি)']);groupBy(rs,typ).forEach(x=>s.push(x));
   s.push([]);s.push(['মার্কেটিং','বিম সংখ্যা','সুতা (কেজি)','বিম ওজন (কেজি)']);groupSum(rs,'marketing').forEach(x=>s.push(x));
   s.push([]);s.push(['কোম্পানি','বিম সংখ্যা','সুতা (কেজি)','বিম ওজন (কেজি)']);groupSum(rs,'company').forEach(x=>s.push(x));
   const ws=XLSX.utils.aoa_to_sheet(s);ws['!cols']=[{wch:22},{wch:12},{wch:14},{wch:16}];XLSX.utils.book_append_sheet(wb,ws,'সারাংশ');
-  const name=`Beam-Report-${$('rFrom').value||'all'}-to-${$('rTo').value||'all'}.xlsx`;
+  const co=$('rCo').value.trim().replace(/[^\w\u0980-\u09FF -]/g,'').replace(/\s+/g,'-');
+  const name=`Beam-Report${co?'-'+co:''}-${$('rFrom').value||'all'}-to-${$('rTo').value||'all'}.xlsx`;
   await saveFile(name,XLSX.write(wb,{bookType:'xlsx',type:'base64'}),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',true)}
 
 /* ফাইল সেভ/শেয়ার — ফোনে শেয়ার মেনু খুলবে, ব্রাউজারে ডাউনলোড হবে */
