@@ -7,6 +7,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v5
 
@@ -48,3 +50,10 @@ jobs:
         with:
           name: beam-khata-apk
           path: beam-khata.apk
+
+      - name: Publish APK to a fixed download link
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest beam-khata.apk --title "বিম ডেলিভারি খাতা (সর্বশেষ)" --notes "ফোনে নামাতে: https://github.com/${{ github.repository }}/releases/latest/download/beam-khata.apk"
