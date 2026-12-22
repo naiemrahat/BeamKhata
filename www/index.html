@@ -508,9 +508,10 @@ doubts: list (in Bangla) any value you are not sure about, e.g. hard-to-read dig
 
 Return ONLY JSON with keys: company, production_date, yarn_type_raw, denier_number, color, lines_formula, lines, beam_cm, total_kg, beam_kg, yarn_kg, delivered, shown, marketing, order_type, instruction_text, doubts.`;
 
+let LAST_RAW=null;
 let SCAN_ABORT=null, LOAD_T0=0, LOAD_TM=null;
 function loadMsg(m){$('loadTxt').innerHTML=esc(m)+'<br><span class="help">'+Math.round((Date.now()-LOAD_T0)/1000)+' সেকেন্ড</span>'}
-async function callGemini(parts,{json=true,onModel=null,timeoutMs=45000}={}){
+async function callGemini(parts,{json=true,onModel=null,timeoutMs=45000,validate=null}={}){
   const key=(localStorage.getItem('gkey')||'').trim();if(!key)throw new Error('NOKEY');
   const pref=localStorage.getItem('gmodel')||'';const last=localStorage.getItem('gmodelOk')||'';
   const order=pref?[pref]:[...new Set([last,...FREE_MODELS].filter(Boolean))];
@@ -535,6 +536,7 @@ async function callGemini(parts,{json=true,onModel=null,timeoutMs=45000}={}){
           break}
         const txt=(j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('');
         if(!txt){lastErr='খালি উত্তর';break}
+        if(validate&&!validate(txt)){lastErr='EMPTY';LAST_RAW={model:m,text:txt};break}  // কিছু পড়তে পারেনি → পরের মডেল
         localStorage.setItem('gmodelOk',m);return {text:txt,model:m};
       }catch(e){clearTimeout(tm);
         if(e.message==='BADKEY')throw e;
@@ -608,12 +610,13 @@ async function runScan(){
   const typed=$('instr').value.trim();
   parts.push({text:'Owner instruction (typed): '+(typed||'(none)')+(AUDIO?' — also see the attached audio.':'')});
   try{
-    const {text}=await callGemini(parts,{onModel:m=>{curM=m}});clearInterval(LOAD_TM);
-    let d;try{d=JSON.parse(text.replace(/^```(json)?|```$/g,'').trim())}catch(e){throw new Error('উত্তর বোঝা গেল না')}
+    const {text,model}=await callGemini(parts,{onModel:m=>{curM=m},validate:t=>sheetFilled(parseAI(t))});clearInterval(LOAD_TM);
+    const d=parseAI(text);LAST_RAW={model,text};
     LAST_AI=d;fillReview(d);
   }catch(e){
     clearInterval(LOAD_TM);showStep('stepCapture');if(e.message==='CANCEL'){toast('বাতিল করা হয়েছে');return}
     const m=e.message;
+    if(m==='EMPTY'&&LAST_RAW){const d=parseAI(LAST_RAW.text);d.doubts=['AI কোনো মডেল দিয়েই শিটের ঘরগুলো পড়তে পারেনি। নিচে "AI-এর উত্তর দেখুন" চেপে স্ক্রিনশট পাঠান, অথবা ছবি একটু কাছ থেকে সোজা করে আবার তুলুন।',...(d.doubts||[])];LAST_AI=d;fillReview(d);return}
     if(m==='NOKEY'||m==='BADKEY'){openSettings();toast('API key ঠিক নেই। সেটিংসে নতুন key বসান।',4000)}
     else if(m==='OFFLINE'||/Failed to fetch|NetworkError/i.test(m))toast('ইন্টারনেট নেই। নেট চালু করে আবার চেষ্টা করুন।',4000);
     else if(/quota|exhaust|429|rate/i.test(m))toast('আজকের ফ্রি লিমিট শেষ বা বেশি দ্রুত চাপা হয়েছে। এক মিনিট পরে চেষ্টা করুন।',5000);
@@ -621,6 +624,20 @@ async function runScan(){
   }
 }
 
+/* AI-এর উত্তর যেভাবেই আসুক (array, ভেতরে ঢোকানো, অন্য নামে) — একই আকারে আনা */
+const KEYMAP={company_name:'company',customer:'company',date:'production_date',yarn_type:'yarn_type_raw',denier:'denier_number',
+  size:'beam_cm',beam_size:'beam_cm',width:'beam_cm',beam_width_cm:'beam_cm',total:'total_kg',total_weight:'total_kg',beam:'beam_kg',beam_weight:'beam_kg',
+  yarn:'yarn_kg',yarn_weight:'yarn_kg',line:'lines',total_lines:'lines',details:'lines_formula',formula:'lines_formula'};
+function parseAI(text){let d;
+  try{d=JSON.parse(String(text).replace(/^\s*```(json)?/i,'').replace(/```\s*$/,'').trim())}
+  catch(e){const m=String(text).match(/\{[\s\S]*\}/);try{d=m?JSON.parse(m[0]):{}}catch(e2){d={}}}
+  if(Array.isArray(d))d=d[0]||{};
+  if(d&&typeof d==='object'&&!('company' in d)){const inner=Object.values(d).find(v=>v&&typeof v==='object'&&!Array.isArray(v)&&('company' in v||'company_name' in v||'lines' in v));if(inner)d={...d,...inner}}
+  const out={};Object.entries(d||{}).forEach(([k,v])=>{let kk=String(k).trim().toLowerCase().replace(/[\s-]+/g,'_');kk=KEYMAP[kk]||kk;
+    if(v&&typeof v==='object'&&!Array.isArray(v)&&'value' in v)v=v.value;if(out[kk]===undefined||out[kk]===null||out[kk]==='')out[kk]=v});
+  return out}
+const sheetFilled=d=>['company','lines','beam_cm','yarn_kg','total_kg','beam_kg'].filter(k=>d[k]!==null&&d[k]!==undefined&&d[k]!=='').length>=2;
+function showRaw(){const r=LAST_RAW;$('rawBox').classList.toggle('hidden');$('rawBox').textContent=r?('মডেল: '+r.model+'\n\n'+String(r.text).slice(0,2500)):'কোনো উত্তর নেই'}
 function fillReview(d){
   const st={...ST};
   if(d.delivered===true||d.delivered===false)st.delivered=d.delivered;
@@ -635,7 +652,8 @@ function fillReview(d){
     beamCm:num(d.beam_cm),totalKg:num(d.total_kg),beamKg:num(d.beam_kg),yarnKg:num(d.yarn_kg),lines:num(d.lines),note:''});
   const info=[];if(d.yarn_type_raw)info.push('শিটে লেখা: '+d.yarn_type_raw+(den?' → '+den:''));if(d.lines_formula)info.push('লাইনের হিসাব: '+d.lines_formula);
   if(d.instruction_text)info.push('আপনি বলেছেন: "'+d.instruction_text+'"');
-  $('rawInfo').innerHTML=info.map(esc).join('<br>');
+  if(LAST_RAW)info.push('AI মডেল: '+LAST_RAW.model);
+  $('rawInfo').innerHTML=info.map(esc).join('<br>')+(LAST_RAW?' <button class="btn sm" onclick="showRaw()">AI-এর উত্তর দেখুন</button><pre id="rawBox" class="hidden" style="white-space:pre-wrap;font-size:12px;background:#f4f4f4;padding:8px;border-radius:8px"></pre>':'');
   $('revTitle').textContent='মিলিয়ে দেখুন, তারপর সেভ করুন';
   drawChips();showStep('stepReview');checkWarn(d);
 }
